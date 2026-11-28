@@ -18,9 +18,10 @@
  *
  ********************************************************************/
 
-const bitcoin = require('bitcoinjs-lib')
 const TxSizeEstimator = require('../../build/tx_size_estimator')
 const { OperationalError, ParamRangeError } = require('../../build/errors')
+const coins = require('../../coins')
+const { parsePreviousTransaction } = require('../../build/mweb_transaction')
 const { matchingLegacyRedeemScript } = require('./legacy_p2sh.js')
 
 // Psbt.addInput re-checks every input already in the PSBT, re-parsing each witnessUtxo
@@ -67,17 +68,25 @@ function assertPrevOutValueMatches(prevTx, utxo, fetchedFromTracker){
 // Fetches a parent transaction once per build and parses it once: inputs sharing a parent
 // (a batch paid out of one transaction) otherwise cost a node round trip and a parse each.
 // A failed fetch is not memoized. The value check still runs per outpoint on the cached parse.
-function* fetchPrevTx(connector, txid, memo){
+function wireFormatFor(networkKey){
+    const key = String(networkKey || '')
+    const fullName = key.slice(0, Math.max(0, key.lastIndexOf('-')))
+    const tick = coins.FULL_NAME_TO_TICK[fullName]
+    return tick && coins.WIRE_FORMAT[tick]
+}
+
+function* fetchPrevTx(connector, txid, memo, wireFormat){
     let entry = memo.get(txid)
     if (!entry){
         const hex = yield connector.getTransactionHex(txid)
-        let tx = null
         try {
-            tx = bitcoin.Transaction.fromHex(hex)
+            entry = parsePreviousTransaction(hex, wireFormat, txid)
         } catch (err) {
-            tx = null
+            throw new OperationalError(
+                'PREV_TX_UNPARSEABLE',
+                `The coin node's previous transaction ${txid} could not be read`
+            )
         }
-        entry = { hex, tx }
         memo.set(txid, entry)
     }
     return entry
@@ -85,6 +94,7 @@ function* fetchPrevTx(connector, txid, memo){
 
 // nestedRedeem is the P2WPKH redeem script of a P2SH-P2WPKH input, signed as segwit.
 function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, estimatedTxSize, inputSatoshis, fetchedFromTracker, nestedRedeem, prevTxMemo = new Map()){
+    const wireFormat = wireFormatFor(this.networkKey)
     if (nestedRedeem || this.isSegwitUTXO(nextUtxo)){
         const nextInput = {
             hash: nextUtxo.txid,
@@ -108,23 +118,23 @@ function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, est
         // that gets signed - hydrating it later would break the
         // byte-identity guarantee the confirm surface rests on.
         if (attachPrevTx) {
-            const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo)
+            const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo, wireFormat)
             // Check the amount too: a hardware signer reads it from these bytes.
             assertPrevOutValueMatches(prev.tx, nextUtxo, fetchedFromTracker)
-            nextInput.nonWitnessUtxo = Buffer.from(prev.hex, 'hex')
+            nextInput.nonWitnessUtxo = Buffer.from(prev.bytes)
         }
         inputQueue.add(nextInput)
         estimatedTxSize = estimatedTxSize + TxSizeEstimator.estimateInputSize(nextInput)
         inputSatoshis = inputSatoshis + BigInt(nextUtxo.value)
     } else {
-        const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo)
+        const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo, wireFormat)
         // Check the stated amount against the node's copy before it enters the fee math.
         assertPrevOutValueMatches(prev.tx, nextUtxo, fetchedFromTracker)
         const nextInput = {
             hash: nextUtxo.txid,
             index: nextUtxo.vout,
             sequence: utxoSequence,
-            nonWitnessUtxo: Buffer.from(prev.hex, 'hex')
+            nonWitnessUtxo: Buffer.from(prev.bytes)
         }
         const redeemScript = matchingLegacyRedeemScript(nextUtxo)
         if (redeemScript) nextInput.redeemScript = redeemScript

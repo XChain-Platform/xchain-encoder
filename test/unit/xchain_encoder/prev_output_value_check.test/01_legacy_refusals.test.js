@@ -9,6 +9,7 @@
 // contact legal@dankest.llc.
 
 const assert = require('assert')
+const { OperationalError } = require('../../../../src/build/errors')
 const { factory, DOGE, buildDoge, attachOnChainValues } = require('./helpers')
 const { TXID_A, makeEncoder, makeLegacyUtxo, attachPrevTxs } = factory
 
@@ -55,8 +56,9 @@ describe('prev-out value check: legacy refusals (caller-supplied)', () => {
     encoder.connector.getTransactionHex = async () => 'deadbeef'
 
     await assert.rejects(() => buildDoge(encoder, [makeLegacyUtxo(TXID_A, 0, 100000000)]), (err) => {
-      assert.ok(err instanceof RangeError)
-      assert.match(err.message, /has no output at index 0/)
+      assert.ok(err instanceof OperationalError)
+      assert.strictEqual(err.xchainCode, 'PREV_TX_UNPARSEABLE')
+      assert.match(err.message, new RegExp(TXID_A))
       return true
     })
   })
