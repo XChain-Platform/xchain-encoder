@@ -36,6 +36,8 @@ const NODE_TIER_PROBE_DEADLINE_MS = 3000
 // minute at most, far under the tracker's per-IP budget).
 const TRACKER_PROBE_TTL_MS = 2000
 
+const RATE_LIMIT_VERDICT_TTL_MS = 30 * 1000
+
 // The unit suites share one module-level probe and swap the tracker stub between
 // calls, so their mocha setup sets ENCODER_TRACKER_PROBE_TTL_MS to 0 and every
 // probe reads the tracker.
@@ -170,15 +172,36 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // no lines of their own.
 function createServeReadiness({ encoder, readMaintenanceWindow, now = Date.now, trackerTtlMs = trackerProbeTtlMs(), log = (line) => getLogger().warn(line) }) {
 let trackerRead = null // { at, promise }
+let trackerVerdict = null // { at, status }
+const trackerConnector = encoder.utxoTrackerConnector
 const failureLog = createTrackerFailureLog({ log, now })
+function rateLimitCarryMs(error) {
+    if (!trackerConnector || typeof trackerConnector.getReadinessRateLimitCarryMs !== 'function') return 0
+    const connectorCarryMs = Number(trackerConnector.getReadinessRateLimitCarryMs(error))
+    return Number.isFinite(connectorCarryMs) && connectorCarryMs > 0
+        ? Math.min(connectorCarryMs, RATE_LIMIT_VERDICT_TTL_MS)
+        : 0
+}
 function readTrackerStatus() {
     const t = now()
     if (trackerRead && t - trackerRead.at >= 0 && t - trackerRead.at < trackerTtlMs) return trackerRead.promise
     const promise = Promise.resolve()
         .then(() => encoder.utxoTrackerConnector.getSyncStatus())
         .then(
-            status => { failureLog.success(); return { ok: true, status } },
-            error => { failureLog.failure(error); return { ok: false, error } }
+            status => {
+                failureLog.success()
+                trackerVerdict = { at: now(), status }
+                return { ok: true, status, carriedUntil: null }
+            },
+            error => {
+                failureLog.failure(error)
+                const age = trackerVerdict ? now() - trackerVerdict.at : NaN
+                const carryMs = rateLimitCarryMs(error)
+                if (carryMs > 0 && Number.isFinite(age) && age >= 0 && age <= carryMs) {
+                    return { ok: true, status: trackerVerdict.status, carriedUntil: trackerVerdict.at + carryMs }
+                }
+                return { ok: false, error }
+            }
         )
     trackerRead = { at: t, promise }
     return promise
@@ -195,7 +218,7 @@ async function getServeReadiness() {
     let tracker = { tracker_reachable: false, tracker_synced: false, tracker_lag: null, tracker_halted: false, tracker_mempool_ready: false }
     const read = await readTrackerStatus()
     // An unreachable tracker leaves the fields at their defaults.
-    if (read.ok) tracker = classifyTracker(encoder, read.status)
+    if (read.ok && (read.carriedUntil === null || now() <= read.carriedUntil)) tracker = classifyTracker(encoder, read.status)
     const { node_tier_mismatch, node_tier_checked } = await nodeTier
     return { ...tracker, node_tier_mismatch, node_tier_checked, maintenance }
 }

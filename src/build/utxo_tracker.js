@@ -26,6 +26,7 @@ const { isRemoteProfile, throwIfRefused, trackerUnreachableError, trackerSyncMis
 
 // How long to wait on the tracker before giving up on a request.
 const TRACKER_TIMEOUT = 15000
+const RATE_LIMIT_READINESS_TTL_MS = 30 * 1000
 
 // A valid on-chain txid is exactly 64 hex characters. The tracker can emit a
 // shorter zero-hash sentinel in edge cases; reject it here rather than letting
@@ -329,6 +330,10 @@ class UtxoTracker {
 
     setMaxAddressUtxos(maxUtxos) {
         this.maxAddressUtxos = maxAddressUtxos(maxUtxos)
+    }
+
+    getReadinessRateLimitCarryMs(error) {
+        return error?.response?.status === 429 ? RATE_LIMIT_READINESS_TTL_MS : 0
     }
 
     // Probe the tracker's lag behind the chain tip. Returns the parsed
