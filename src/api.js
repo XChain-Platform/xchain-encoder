@@ -22,10 +22,8 @@ const dotenv = require('dotenv')
 dotenv.config({ quiet: true })
 const config = require('./common/config')
 
-// Before anything else logs. The API_KEY notice and env-validation lines
-// immediately below are exactly the ones an operator needs levelled and
-// timestamped, and installObservability does not run until ~190 lines further
-// down.
+// Patch console before boot logs so operator notices and validation failures
+// are levelled and timestamped before observability is installed.
 const { patchConsole, getLogger } = require('./observability');
 patchConsole({
     service: 'xchain-encoder',
@@ -53,12 +51,9 @@ const jsonRouter = require('express-json-rpc-router')
 const concurrencyGate = require('./server/concurrency_gate.js')
 const { isProbe, isSpecRequest } = require('./server/probe_request.js')
 
-// Express middleware that rejects an over-cap JSON-RPC batch array before dispatch, so one
-// HTTP request cannot amplify into thousands of backend RPCs (the rate limiter counts a batch
-// as one request). Exported for unit testing.
-// It also refuses a batch entry that is not an object or carries no id (a notification):
-// the router starts such an entry but never awaits it, so its build would run outside the
-// concurrency slot. Every encoder method returns a result, so a notification has no use here.
+// Bound batch fan-out before dispatch because the rate limiter counts a batch as one request.
+// Refuse malformed or id-less entries because the router does not await notifications, which
+// would let encoder work escape the concurrency slot. Exported for unit testing.
 function makeRpcBatchGuard(maxBatch){
     return (req, res, next) => {
         if (Array.isArray(req.body) && req.body.length > maxBatch){
@@ -96,11 +91,9 @@ const ENCODER_API_PORT = config.ENCODER_API_PORT
 // Absolute fee-rate cap in sat/kB; only a positive value caps, anything else leaves it off.
 const _maxFeeRateKb = parseInt(config.MAX_FEE_RATE_KB, 10)
 const MAX_FEE_RATE_KB = (Number.isFinite(_maxFeeRateKb) && _maxFeeRateKb > 0) ? _maxFeeRateKb : null
-// Relative fee-rate ceiling as a multiple of the node's estimatesmartfee(1)
-// estimate (default 100, DEFAULT_MAX_FEE_RATE_MULTIPLIER in XChainEncoder/constants.js).
-// Caps caller-supplied fee/feePerKb so a hostile request cannot drain inputs
-// into miner fee. Set to 0 to disable (not recommended).
-// An unset, unparseable or negative value keeps the encoder default (fail-safe).
+// Cap caller-supplied fees at a multiple of estimatesmartfee(1) so inputs cannot
+// be drained into miner fees. Zero disables the cap; invalid or unset values keep
+// the fail-safe encoder default (DEFAULT_MAX_FEE_RATE_MULTIPLIER).
 const _maxFeeRateMultiplier = parseFloat(config.MAX_FEE_RATE_MULTIPLIER)
 const MAX_FEE_RATE_MULTIPLIER = (Number.isFinite(_maxFeeRateMultiplier) && _maxFeeRateMultiplier >= 0) ? _maxFeeRateMultiplier : undefined
 // Name a set-but-refused fee cap at boot, since the fallback above is otherwise silent.
@@ -110,11 +103,9 @@ if (config.MAX_FEE_RATE_KB && MAX_FEE_RATE_KB === null && _maxFeeRateKb !== 0) {
 if (config.MAX_FEE_RATE_MULTIPLIER && MAX_FEE_RATE_MULTIPLIER === undefined) {
     console.warn('WARNING: MAX_FEE_RATE_MULTIPLIER=' + config.MAX_FEE_RATE_MULTIPLIER + ' is not a number >= 0; the default multiplier applies.')
 }
-// Max blocks the utxo-tracker's per-response freshness `sync` field may report
-// as lag before create_tx refuses to select UTXOs from it
-// (UTXO_TRACKER_STALE). Unset/unparseable falls through to XChainEncoder's own default
-// (DEFAULT_MAX_UTXO_TRACKER_LAG_BLOCKS) via the `undefined` fallback, same
-// pattern as MAX_FEE_RATE_MULTIPLIER above.
+// Refuse create_tx UTXO selection when the tracker's per-response `sync` lag
+// exceeds this ceiling. Invalid or unset values keep the encoder's fail-safe
+// DEFAULT_MAX_UTXO_TRACKER_LAG_BLOCKS via the undefined fallback.
 const _utxoTrackerMaxLagBlocks = parseInt(config.UTXO_TRACKER_MAX_LAG_BLOCKS, 10)
 const UTXO_TRACKER_MAX_LAG_BLOCKS = Number.isFinite(_utxoTrackerMaxLagBlocks) ? _utxoTrackerMaxLagBlocks : undefined
 // Operator floor on every value output the encoder authors; it only raises the floor
@@ -144,22 +135,9 @@ const encoder = new XChainEncoder(NETWORK, NODE_URL, NODE_PORT, NODE_USER, NODE_
 
 const app = express();
 
-// Trust proxy configuration for the per-IP rate limiter below. Without this,
-// req.ip is always the socket peer address; the status board is same-origin
-// with the encoder behind a fronting proxy (see docs/README deployment
-// notes), so every visitor's requests arrive from the proxy's IP and all
-// clients share ONE rate-limit bucket, tripping 429s under modest concurrent
-// load. `true` must NOT be the default:
-// it would trust ANY client-supplied X-Forwarded-For, letting callers spoof
-// their IP past the per-IP limiter (express-rate-limit's
-// ERR_ERL_PERMISSIVE_TRUST_PROXY warning). The default trusts loopback plus
-// private-range peers: a native deploy sees the host proxy as loopback, a
-// containerized deploy sees it as the docker bridge IP (uniquelocal); both
-// recover the real client IP. Exposed directly to the internet, a forged XFF
-// is ignored (public socket address) and req.ip is the socket address.
-// ENCODER_TRUST_PROXY overrides for other topologies: `false`, a hop count
-// (e.g. `1`), or an address/CIDR list per the Express docs. Mirrors
-// xchain-hub's HUB_TRUST_PROXY (src/api.js).
+// Trust loopback/private proxies by default so per-IP limits recover proxied clients
+// without accepting public X-Forwarded-For spoofing. ENCODER_TRUST_PROXY supports
+// false, a hop count, or an Express address/CIDR list for other topologies.
 let trustProxy = config.ENCODER_TRUST_PROXY || 'loopback, uniquelocal';
 if (trustProxy === 'true')       trustProxy = true;
 else if (trustProxy === 'false') trustProxy = false;
@@ -168,19 +146,9 @@ app.set('trust proxy', trustProxy);
 
 app.use(helmet());
 
-// CORS configuration (default: disabled; `*` allows all; a comma-separated list
-// is an ALLOWLIST matched per-origin). parseCorsOrigin is what makes the list
-// case work: handing `cors` the raw string would echo it verbatim to everyone
-// and be accepted by no browser. See src/server/cors_origin.js.
-//
-// Mounted above the API-key gate and the shedding layers, and the position is
-// load-bearing: a preflight is an OPTIONS carrying no x-api-key (that header is
-// not CORS-safelisted, which is what forces the preflight), so a gate mounted
-// first answers it 401 bare and the browser never sends the real request. The
-// same order is what lets a browser read the gate 401 and the limiter/gate 429s
-// rather than an opaque network error. Trade: a preflight skips the limiter and
-// both gates for a 204 that does no upstream work, as in every sibling service.
-// Ordering pinned by test/unit/api/cors_preflight.test.js.
+// parseCorsOrigin enforces per-origin allowlists. Mount CORS before authentication
+// and shedding so unauthenticated preflights and 401/429 responses carry browser-readable
+// headers; preflights do no upstream work. Ordering is pinned by the CORS tests.
 app.use(cors({ origin: parseCorsOrigin(CORS_ORIGIN) }));
 
 // API key authentication (only enforced when API_KEY is configured).
@@ -220,39 +188,14 @@ const limiter = rateLimit({
 })
 app.use(limiter)
 
-// The 3mb bound fits the TAPROOT envelope: a create_tx may carry ~400 KB of
-// rawData that arrives base64/hex-encoded (~0.5-0.8 MB) or, worst case, as
-// JSON-escaped Latin-1 (up to 6 bytes per payload byte); a broadcast_tx of a
-// signed reveal is ~810,000 hex chars on its own. The per-method validators
-// (ENVELOPE_MAX_PAYLOAD, MAX_BROADCAST_TX_HEX_LENGTH) remain the precise
-// gates; this outer bound just has to stop shedding legal requests.
-//
-// Mounted below the API-key gate and the limiter so a request they refuse never
-// pays a synchronous multi-megabyte parse, and above the concurrency gates so a
-// slow upload cannot sit on a gate slot while its body trickles in (a few dozen
-// trickling uploads would otherwise 429 every real caller). The batch guard
-// below reads the parsed body. Ordering pinned by
-// test/unit/api/middleware_order.test.js.
+// The 3 MB outer bound admits maximum envelope and broadcast encodings; method
+// validators remain the precise gates. Parse after authentication/limiting but before
+// concurrency gates so refused or slow uploads consume no slot; the batch guard needs the body.
 app.use(bodyParser.json({ limit: '3mb' }));
 
-// Global in-flight concurrency cap. The limiter above keys on the
-// client IP, so a stampede spread across thousands of distinct IPs never trips
-// it while every create_tx still fans out into coin-node and utxo-tracker RPCs
-// on a shared, un-pooled upstream. This caps how many requests are being served
-// at any instant across ALL callers and sheds the excess with an immediate 429
-// rather than queueing it behind an already-saturated node. It complements the
-// batch guard below: that bounds fan-out WITHIN one request, this bounds how
-// many requests fan out at once. Override with ENCODER_MAX_CONCURRENT_REQUESTS;
-// 0 disables the cap.
-//
-// /status and /openrpc.json (GET or HEAD, any case, trailing slash allowed; see
-// src/server/probe_request.js) stay answerable while the main gate sheds:
-// the first is the readiness probe the status board and monitors poll (an
-// encoder that 429s its own healthcheck gets restarted instead of being allowed
-// to shed), the second is a cached file read. They get a small private reserve
-// rather than a blanket exemption, because /status makes an HTTP round-trip to
-// the utxo-tracker on every call and an uncapped exempt route is just where the
-// stampede would move next.
+// Bound cross-IP upstream fan-out and shed excess immediately; the batch guard separately
+// bounds fan-out within a request. ENCODER_MAX_CONCURRENT_REQUESTS overrides; zero disables.
+// Readiness and spec routes use a small probe reserve, not an uncapped exemption.
 const BUSY_BODY = { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Server busy, retry shortly' } }
 
 const probeGate = concurrencyGate.createConcurrencyGate({
@@ -271,14 +214,9 @@ const requestGate = concurrencyGate.createConcurrencyGate({
 })
 app.use(requestGate)
 
-// Prometheus /metrics plus a structured log shim, both DEFAULT OFF.
-// Nothing is registered and no timer starts unless METRICS_ENABLED (and, for log
-// shipping, LOG_SHIP_ENABLED + LOG_SHIP_URL) are set, so the encoder gains no new
-// listening surface by accident. Wired AFTER the rate limiter and concurrency
-// gates on purpose: an enabled scrape endpoint is subject to the same shedding
-// as every other route. The request-timing middleware hoists itself to the front
-// of the stack so it still measures the routes registered above.
-// See src/observability/README.md.
+// Metrics require METRICS_ENABLED; shipping also requires LOG_SHIP_ENABLED and
+// LOG_SHIP_URL. Install after shedding so scrapes share the gates; request timing
+// hoists itself to cover routes above. See src/observability/README.md.
 const observability = installObservability(app, {
     service: 'xchain-encoder',
     version: ENCODER_VERSION,
@@ -294,36 +232,19 @@ if (encoder.consensusNetwork === 'mainnet' && config.ENCODER_MAINNET_PRELAUNCH_O
     getLogger().warn('ENCODER_MAINNET_PRELAUNCH_OVERRIDE=' + config.ENCODER_MAINNET_PRELAUNCH_OVERRIDE + ' on a mainnet encoder: the prelaunch refusal is lifted only when it is 1, true, yes or on')
 }
 
-// GET /status: returns 200 when the encoder's hard dependencies are reachable
-// and the UTXO tracker is synced, or 503 when not. Distinct from the JSON-RPC
-// `health` method so load-balancer / uptime monitors can rely on the HTTP status
-// code directly (the JSON-RPC catch-all routes all GETs to 200 today). Shares
-// the readiness gate with health() by calling that very method (its
-// getServeReadiness() lives in src/api/serve_readiness.js) so the two
-// endpoints cannot drift apart.
-// probeGate.hold, not requestGate.hold: /status is exempted from the main cap by
-// `skip`, so its slot lives in the probe reserve and only that gate's hold() can
-// find it. This route awaits an HTTP round-trip to the utxo-tracker, so without
-// the wrapper a monitor that hangs up on a slow probe frees its reserve slot
-// while the round-trip is still outstanding.
+// /status returns 200 only when hard dependencies are ready, otherwise 503; it
+// calls health() so readiness cannot drift. probeGate.hold keeps its tracker round-trip
+// in the reserved slot through completion even if the requesting monitor disconnects.
 app.get('/status', probeGate.hold(async (req, res) => {
-    // tracker_halted and tracker_mempool_ready travel alongside so the board names WHY
-    // an unhealthy encoder is unhealthy; both already fold into tracker_synced above.
-    // node_tier_mismatch comes from health() too, which runs the tier check itself rather than reading a flag a money call may never have set.
+    // Return halt, mempool, and independently checked tier-mismatch reasons so
+    // tracker_synced and unhealthy status remain diagnosable.
     const { tracker_reachable, tracker_synced, tracker_lag, tracker_halted, tracker_mempool_ready, node_tier_mismatch, node_tier_checked, maintenance } = await jsonRpcController.health()
     const healthy = tracker_reachable && tracker_synced && !node_tier_mismatch
-    // A declared window does NOT move the code. The encoder still cannot serve,
-    // and every load balancer and uptime monitor keyed on this 503 must keep
-    // seeing it; the window is context for whoever reads the body, not a way to
-    // paint an un-serveable endpoint green.
+    // A maintenance window is response context only; an encoder that cannot serve
+    // remains 503 so load balancers do not move traffic to it.
     const code = healthy ? 200 : 503
-    // Publishes the lag ceiling tracker_synced was actually gated on, so a
-    // status board can rank lag against mempool without mirroring a constant
-    // it cannot see. Mirroring guessed wrong in both directions: the tracker's
-    // own SYNCED_THRESHOLD is 3 while this gate defaults to 2, and
-    // UTXO_TRACKER_MAX_LAG_BLOCKS moves it per deployment. Read-only config,
-    // /status only: the JSON-RPC health() shape stays as docs/openrpc.json
-    // documents it.
+    // Publish the configured lag ceiling used by tracker_synced rather than making
+    // status clients mirror a deployment-specific value. Keep JSON-RPC health unchanged.
     const tracker_max_lag_blocks = encoder.maxUtxoTrackerLagBlocks
     // request_gate exposes the global concurrency cap and how many requests it
     // has shed; a climbing shed count is the only outward sign that a
@@ -341,33 +262,21 @@ app.get('/openrpc.json', (req, res) => {
     res.type('application/json').send(openrpcSpec)
 })
 
-// Bound JSON-RPC batch size. express-json-rpc-router runs Promise.all over every element
-// of a batch array, while the per-IP rate limiter counts the whole batch as ONE request, so
-// a single ~1MB array of thousands of calls fans out into thousands of concurrent handlers -
-// each estimate_fee/create_tx/get_utxos does node or tracker RPCs with no concurrency limit,
-// exhausting the shared coin-node RPC pool from one unauthenticated request. Cap the batch
-// length (default 20, ENCODER_MAX_RPC_BATCH). Must run after bodyParser and before the router.
+// Cap batch fan-out because the router dispatches elements concurrently while the per-IP
+// limiter counts the batch as one request. ENCODER_MAX_RPC_BATCH must run after bodyParser
+// and before the router to protect shared node and tracker RPC capacity.
 app.use(makeRpcBatchGuard(parseInt(config.ENCODER_MAX_RPC_BATCH, 10) || 20))
 
-// Express 5 / body-parser 2.x leaves req.body undefined when a request carries
-// no JSON body (a GET, or a POST without application/json), whereas body-parser
-// 1.x set it to {}. express-json-rpc-router requires req.body to be an object or
-// it throws ("req.body is required"). Restore the {} default so unmatched requests
-// that fall through to this root-mounted router get a normal JSON-RPC error
-// response instead of crashing the request.
-// The router's own reply to that {} has no jsonrpc member and is served 200, so a
-// request with no parsed body is refused first as a 400 JSON-RPC Invalid Request.
+// Body-parser leaves req.body undefined without JSON, but the router requires an object.
+// Refuse missing parsed bodies as a 400 JSON-RPC error before the root router can throw
+// or emit its malformed 200 response; preserve the object fallback for later middleware.
 app.use((req, res, next) => req.body !== undefined ? next() : res.status(400).json({
     jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request, Content-Type must be application/json' }
 }))
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
-// requestGate.hold: the router's middleware is async and awaits every method it
-// dispatches that carries an id. It starts an id-less batch entry without awaiting
-// it, so makeRpcBatchGuard above refuses those, and that is what lets ONE wrap hold
-// the slot for the whole fan-out. Without it a client could start a create_tx, hang up, and get a fresh
-// slot immediately while the first build was still spending node and tracker
-// RPCs - the cap then admits unbounded real work with in_flight reading zero.
-// A route added below this line without the wrapper sits outside the cap again.
+// Hold one requestGate slot across all awaited batch handlers; the guard refuses id-less
+// entries the router would start without awaiting. Otherwise disconnects could free a slot
+// while upstream work continues; routes added below this wrapper remain outside the cap.
 app.use(requestGate.hold(jsonRouter({methods: jsonRpcController})))
 // Keep this the last app.use: a body-parser refusal answers JSON-RPC here, never Express's stack page.
 app.use(jsonErrorHandler)
@@ -376,15 +285,9 @@ app.use(jsonErrorHandler)
 // Start the server only when run directly (node src/api.js). When required by a
 // test the controller and app are exported without binding a port.
 if (require.main === module) {
-  // HARD deploy constraint: the outpoint-reservation double-spend guard, the
-  // recent-build duplicate refusal, the envelope-cancel owner set, the
-  // reservation tickets, the rate limiter and the concurrency-gate counters are
-  // in-process, so exactly ONE encoder instance may serve an endpoint. Fail at
-  // boot if the deploy declares replicas > 1 (ENCODER_REPLICAS) or another
-  // encoder process on this host already holds the instance lock. See
-  // src/server/single_instance_guard.js.
-  // The crash handlers are already installed at the top of this file, so a
-  // throw from the instance guard is still a CRASH record.
+  // HARD deploy constraint: exactly one encoder may serve an endpoint because reservation,
+  // cancellation, limiter, and gate state are process-local. Refuse replicas > 1 or a held
+  // host lock at boot; the already-installed crash handlers record either failure.
   const apiPort = resolveApiPort(ENCODER_API_PORT)
   assertSingleInstance()
   const releaseInstanceLock = acquireInstanceLock()

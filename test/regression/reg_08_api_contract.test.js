@@ -20,6 +20,9 @@
 
 const assert = require('assert')
 const bitcoin = require('bitcoinjs-lib')
+const crypto = require('crypto')
+const fs = require('fs')
+const path = require('path')
 const { validateAll } = require('../../src/common/validator')
 const {
   TXID_A,
@@ -33,6 +36,39 @@ const { createJsonRpcController } = require('../../src/api/json_rpc_methods')
 const UtxoTracker = require('../../src/build/utxo_tracker')
 
 const NETWORK = 'dogecoin-regtest'
+
+describe('REG-08: api.js comment contract', function () {
+  const apiSource = fs.readFileSync(path.join(__dirname, '../../src/api.js'), 'utf8')
+
+  it('keeps consecutive line-comment blocks to three lines', function () {
+    const oversized = []
+    let start = null
+    let length = 0
+
+    apiSource.split('\n').forEach((line, index) => {
+      if (/^\s*\/\//.test(line)) {
+        if (start === null) start = index + 1
+        length += 1
+      } else {
+        if (length > 3) oversized.push(`${start}-${start + length - 1}`)
+        start = null
+        length = 0
+      }
+    })
+    if (length > 3) oversized.push(`${start}-${start + length - 1}`)
+
+    assert.deepStrictEqual(oversized, [])
+  })
+
+  it('changes no executable source line in the comment rewrite', function () {
+    const nonCommentLines = apiSource.split('\n')
+      .filter(line => !/^\s*\/\//.test(line))
+      .join('\n')
+    const digest = crypto.createHash('sha256').update(nonCommentLines).digest('hex')
+
+    assert.strictEqual(digest, '52ce3853830d7fb2e6077fa650b86ada94ac83402b447baa6492b317b96c27c6')
+  })
+})
 
 /**
  * Simulate the api.js create_tx handler flow:
