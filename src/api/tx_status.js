@@ -21,12 +21,51 @@
 
 const { callerSafeError } = require('../common/error_sanitize')
 
-// Every tracker lookup costs a slot in the tracker's per-IP request budget, which all
-// encoder callers share, so a status answer reuses the sync status the lookup's own
-// readiness gate read: an unknown answer costs 3 tracker requests, a chain answer 2.
+// Every tracker lookup costs a slot in the tracker's shared request budget. An
+// uncached unknown costs 3 tracker requests, while a stable repeated miss costs 1.
+
+const MISS_CACHE_LIMIT = 256
+const MISS_REUSE_OBSERVATIONS = 2
+const missCaches = new WeakMap()
 
 function committedHeight(sync){
     return Number.isSafeInteger(sync.committed_height) ? sync.committed_height : sync.tracker_height
+}
+
+function sameCommittedView(left, right){
+    if (!left || !right) return false
+    const height = committedHeight(left)
+    if (!Number.isSafeInteger(height) || height < 0 || height !== committedHeight(right)) return false
+    if (!Number.isSafeInteger(left.reorg_count) || left.reorg_count !== right.reorg_count) return false
+    if (typeof left.committed_hash === 'string' || typeof right.committed_hash === 'string') {
+        return typeof left.committed_hash === 'string' && left.committed_hash === right.committed_hash
+    }
+    return true
+}
+
+function missCache(encoder){
+    let cache = missCaches.get(encoder)
+    if (!cache) {
+        cache = new Map()
+        missCaches.set(encoder, cache)
+    }
+    return cache
+}
+
+function forgetMiss(encoder, txid){
+    const cache = missCaches.get(encoder)
+    if (cache) cache.delete(txid)
+}
+
+function rememberMiss(encoder, txid, sync){
+    const cache = missCache(encoder)
+    const previous = cache.get(txid)
+    const observations = previous && sameCommittedView(previous.sync, sync)
+        ? previous.observations + 1
+        : 1
+    cache.delete(txid)
+    cache.set(txid, { sync, observations })
+    if (cache.size > MISS_CACHE_LIMIT) cache.delete(cache.keys().next().value)
 }
 
 // Why `before` cannot vouch for a miss at `nodeTip`, or null when it can. The tracker
@@ -78,14 +117,38 @@ async function classifyUnseenTx(encoder, txid, fastSync){
     }
     const reason = movedDuringLookup(before, await tracker.getSyncStatus())
     if (reason) throw indeterminate(reason)
-    if (await encoder.connector.getMempoolEntry(txid) !== null) return { status: 'mempool' }
+    if (await encoder.connector.getMempoolEntry(txid) !== null) {
+        forgetMiss(encoder, txid)
+        return { status: 'mempool' }
+    }
+    rememberMiss(encoder, txid, before)
     return { status: 'unknown' }
 }
 
 async function getTxStatus(encoder, txid){
-    if (await encoder.connector.getMempoolEntry(txid) !== null) return { status: 'mempool' }
+    if (await encoder.connector.getMempoolEntry(txid) !== null) {
+        forgetMiss(encoder, txid)
+        return { status: 'mempool' }
+    }
+    const cached = missCache(encoder).get(txid)
+    if (cached && cached.observations >= MISS_REUSE_OBSERVATIONS) {
+        const current = await encoder.utxoTrackerConnector.getSyncStatus()
+        const nodeTip = await encoder.connector.getBlockCount()
+        if (sameCommittedView(cached.sync, current) && !uncoveredTip(current, nodeTip)) {
+            if (await encoder.connector.getMempoolEntry(txid) !== null) {
+                forgetMiss(encoder, txid)
+                return { status: 'mempool' }
+            }
+            rememberMiss(encoder, txid, current)
+            return { status: 'unknown' }
+        }
+        forgetMiss(encoder, txid)
+    }
     const fast = await encoder.utxoTrackerConnector.lookupTxBlock(txid)
-    if (fast.block !== null) return { status: 'chain' }
+    if (fast.block !== null) {
+        forgetMiss(encoder, txid)
+        return { status: 'chain' }
+    }
     return classifyUnseenTx(encoder, txid, fast.sync)
 }
 
