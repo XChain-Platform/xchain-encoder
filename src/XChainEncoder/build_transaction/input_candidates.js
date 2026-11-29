@@ -296,8 +296,10 @@ function filterAndOrderUtxos(build){
 // and its order a function of the UTXO set alone, so the same set listed in another
 // order (a tracker page, a wallet cache) builds the same transaction.
 function compareCandidates(a, b){
-    if (a.value < b.value) return 1
-    if (a.value > b.value) return -1
+    const valueA = BigInt(a.value)
+    const valueB = BigInt(b.value)
+    if (valueA < valueB) return 1
+    if (valueA > valueB) return -1
     const txidA = String(a.txid).toLowerCase()
     const txidB = String(b.txid).toLowerCase()
     if (txidA !== txidB) return txidA < txidB ? -1 : 1
