@@ -41,6 +41,7 @@ const config = {
     get SUGGESTED_FEE_MAX_PER_VBYTE() { return process.env.SUGGESTED_FEE_MAX_PER_VBYTE; },
     get MAX_CPFP_UPLIFT_SAT() { return process.env.MAX_CPFP_UPLIFT_SAT; },
     get NODE_RPC_TIMEOUT() { return process.env.NODE_RPC_TIMEOUT; },
+    get CREATE_TX_DEADLINE_MS() { return process.env.CREATE_TX_DEADLINE_MS; },
     get FEE_NO_ESTIMATE_RELAY_MULTIPLIER() { return process.env.FEE_NO_ESTIMATE_RELAY_MULTIPLIER; },
     get FEE_ESTIMATE_SANITY_CEILING() { return process.env.FEE_ESTIMATE_SANITY_CEILING; },
     // Deploy-manifest replica declaration; see src/server/single_instance_guard.js.

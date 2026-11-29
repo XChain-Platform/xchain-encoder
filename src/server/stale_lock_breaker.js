@@ -14,6 +14,7 @@ const fs = require('fs')
 const path = require('path')
 const { getLogger } = require('../observability')
 const { NO_HARDLINK_CODES } = require('./lock_file_protocol')
+const { describePid, selfDescription } = require('./process_identity')
 const logger = getLogger()
 
 const BREAK_PASSES = 5
@@ -38,23 +39,27 @@ function isPidAlive(pid) {
 // that dies holding it (SIGKILL, OOM, a docker stop timeout inside the few-ms
 // window) would wedge every later boot until an operator removed the file,
 // and the file sits in the container's writable layer, which survives a
-// restart. The mutex therefore records its owner's pid, and an orphan is
-// reclaimed when that owner provably cannot still be using it:
+// restart. The mutex therefore records its owner's pid and command, and an
+// orphan is reclaimed when that owner provably cannot still be using it:
 //  - the recorded pid is dead;
 //  - the recorded pid is this process, which holds no mutex while it waits,
 //    so the record is from an earlier container life that reused our number;
+//  - the recorded command differs from the live process holding that pid;
 //  - the file stayed empty, on the same inode, for the whole bounded wait: its
 //    writer died between create and write, a window of microseconds.
 // A live owner, or a record this code cannot read (such as the bare token an
 // older encoder wrote), is still refused, because its owner may only be paused.
-function orphanedMutex(seen, waitedOut, alive) {
+function orphanedMutex(seen, waitedOut, deps) {
   if (seen.text === '') return waitedOut
   let record
   try { record = JSON.parse(seen.text) } catch (err) { return false }
   if (!record || typeof record !== 'object') return false
   const pid = record.pid
   if (!Number.isInteger(pid) || pid <= 0) return false
-  return pid === process.pid || !alive(pid)
+  if (pid === process.pid || !deps.isPidAlive(pid)) return true
+  if (typeof record.cmd !== 'string' || record.cmd === '') return false
+  const liveCmd = deps.describePid(pid)
+  return typeof liveCmd === 'string' && liveCmd !== '' && liveCmd !== record.cmd
 }
 
 // Read the mutex contents and identity from one open descriptor.
@@ -145,7 +150,7 @@ function reclaimOrphan(file, seen, token) {
     }
     const why = seen.text === ''
       ? 'left empty by a writer that died mid-create'
-      : 'its owner pid ' + JSON.parse(seen.text).pid + ' is gone or was an earlier life of this pid'
+      : 'its owner pid ' + JSON.parse(seen.text).pid + ' is gone, reused, or from an earlier container life'
     logger.warn('staleLockBreaker: reclaimed an orphaned stale-break mutex at ' + file + ' (' + why + ')')
     return true
   } finally {
@@ -172,14 +177,14 @@ function tryBreakMutex(file, record, token, state, attempt, deps) {
     state.emptySince = attempt
   }
   const waitedOut = attempt - state.emptySince >= MUTEX_WAIT_PASSES - 1
-  if (orphanedMutex(seen, waitedOut, deps.isPidAlive) && reclaimOrphan(file, seen, token)) return false
+  if (orphanedMutex(seen, waitedOut, deps) && reclaimOrphan(file, seen, token)) return false
   sleepSync(MUTEX_WAIT_MS)
   return false
 }
 
 // Returns the record written, which release compares before unlinking.
 function acquireBreakMutex(file, token, deps) {
-  const record = JSON.stringify({ pid: process.pid, token })
+  const record = JSON.stringify({ pid: process.pid, cmd: deps.selfDescription(), token })
   const state = { emptyIno: null, emptySince: 0 }
   // One pass past the wait, so an empty orphan judged on the last pass is
   // reclaimed and taken rather than refused.
@@ -201,7 +206,11 @@ function releaseBreakMutex(file, record) {
 
 function withStaleBreakMutex(file, token, action, deps = {}) {
   const mutex = file + '.break'
-  const resolved = { isPidAlive: deps.isPidAlive || isPidAlive }
+  const resolved = {
+    isPidAlive: deps.isPidAlive || isPidAlive,
+    describePid: deps.describePid || describePid,
+    selfDescription: deps.selfDescription || selfDescription
+  }
   const record = acquireBreakMutex(mutex, token, resolved)
   try {
     return action()

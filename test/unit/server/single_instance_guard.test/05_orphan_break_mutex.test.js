@@ -12,9 +12,10 @@
 
 // A writer that dies while it holds the <lock>.break mutex (SIGKILL, OOM, or a
 // docker stop timeout inside the publish or break window) would leave a file
-// that every later boot refuses on, forever, even with no lock present. The
-// mutex therefore carries its owner's pid: a dead or self-numbered owner, or a file
-// still empty after the bounded wait, is reclaimed; a live owner is not.
+// that every later boot refuses on, forever, even with no lock present.
+// Record the owner's pid and command identity in the mutex. Reclaim a dead or
+// self-numbered owner, a verified identity mismatch, or a file still empty
+// after the bounded wait. Refuse a live matching or unverifiable owner.
 
 const assert = require('assert')
 const childProcess = require('child_process')
@@ -111,6 +112,84 @@ describe('singleInstanceGuard orphaned break mutex bounds @regression', function
     const release = acquireInstanceLock(file)
     release()
     assert.deepStrictEqual(fs.readdirSync(dir), [])
+  })
+})
+
+describe('singleInstanceGuard orphaned break mutex identity @regression', function () {
+  let dir
+
+  beforeEach(function () {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enc-lock-orphan-'))
+  })
+
+  afterEach(function () {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('boots past a mutex whose live pid was reused by another process', function () {
+    const file = path.join(dir, 'reused.lock')
+    const ownerPid = 424242
+    fs.writeFileSync(file + '.break', JSON.stringify({
+      pid: ownerPid,
+      cmd: 'node ./src/api.js',
+      token: 'former-owner'
+    }))
+
+    const release = acquireInstanceLock(file, {}, {
+      isPidAlive: () => true,
+      describePid: () => 'sh',
+      selfDescription: () => 'node ./src/api.js'
+    })
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).pid, process.pid)
+    assert.strictEqual(fs.existsSync(file + '.break'), false)
+    release()
+  })
+
+  it('still refuses a mutex whose live owner identity matches', function () {
+    const file = path.join(dir, 'matching.lock')
+    const cmd = 'node ./src/api.js'
+    const live = JSON.stringify({ pid: 424242, cmd, token: 'paused-owner' })
+    fs.writeFileSync(file + '.break', live)
+
+    assert.throws(() => acquireInstanceLock(file, {}, {
+      isPidAlive: () => true,
+      describePid: () => cmd
+    }), /Refusing to reclaim it automatically/)
+    assert.strictEqual(fs.readFileSync(file + '.break', 'utf8'), live)
+  })
+})
+
+describe('singleInstanceGuard orphaned break mutex identity @regression', function () {
+  let dir
+
+  beforeEach(function () {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enc-lock-orphan-'))
+  })
+
+  afterEach(function () {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('still refuses a live mutex owner whose identity cannot be read', function () {
+    const file = path.join(dir, 'unknown.lock')
+    const live = JSON.stringify({ pid: 424242, cmd: 'node ./src/api.js', token: 'unknown-owner' })
+    fs.writeFileSync(file + '.break', live)
+
+    assert.throws(() => acquireInstanceLock(file, {}, {
+      isPidAlive: () => true,
+      describePid: () => null
+    }), /Refusing to reclaim it automatically/)
+    assert.strictEqual(fs.readFileSync(file + '.break', 'utf8'), live)
+  })
+
+  it('records process identity in the break mutex', function () {
+    const file = path.join(dir, 'identity.lock')
+    const cmd = 'node ./src/api.js'
+
+    withStaleBreakMutex(file, 'owner', () => {
+      const record = JSON.parse(fs.readFileSync(file + '.break', 'utf8'))
+      assert.strictEqual(record.cmd, cmd)
+    }, { selfDescription: () => cmd })
   })
 })
 
