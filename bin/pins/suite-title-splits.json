@@ -22,6 +22,10 @@
       "test/unit/observability.test/02_log_shipper.test.js",
       "test/unit/observability.test/03_routes.test.js",
       "test/unit/observability.test/04_flush_and_health.test.js"
+    ],
+    "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js": [
+      "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js",
+      "test/unit/server/single_instance_guard.test/06_acquire_instance_lock_more.test.js"
     ]
   }
 }
