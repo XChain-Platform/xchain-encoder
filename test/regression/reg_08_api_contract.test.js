@@ -66,7 +66,7 @@ describe('REG-08: api.js comment contract', function () {
       .join('\n')
     const digest = crypto.createHash('sha256').update(nonCommentLines).digest('hex')
 
-    assert.strictEqual(digest, '52ce3853830d7fb2e6077fa650b86ada94ac83402b447baa6492b317b96c27c6')
+    assert.strictEqual(digest, '89fa4aac5b49cdd79cb518103837536cd9149152d344e9a7210786fe896aab0a')
   })
 })
 

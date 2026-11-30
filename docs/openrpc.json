@@ -85,6 +85,10 @@
               "type": "boolean",
               "description": "tracker has reconverged its mempool, so an already-spent confirmed output can be filtered out"
             },
+            "tracker_rate_limited": {
+              "type": "boolean",
+              "description": "the failed tracker probe received HTTP 429; context only, it never changes readiness"
+            },
             "node_tier_mismatch": {
               "type": [
                 "string",

@@ -43,7 +43,7 @@ const src = {
             ignoreImports: true,
             allow: [
                 'tracker_reachable', 'tracker_synced', 'tracker_lag', 'tracker_halted',
-                'tracker_mempool_ready', 'tracker_max_lag_blocks', 'node_tier_mismatch',
+                'tracker_mempool_ready', 'tracker_rate_limited', 'tracker_max_lag_blocks', 'node_tier_mismatch',
                 'node_tier_checked', 'request_gate', 'probe_gate',
             ],
         }],

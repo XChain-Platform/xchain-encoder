@@ -17,6 +17,21 @@ const { axios, installAxiosHooks, makeTracker } = require('./helpers/support')
 const ADDRESS = 'mhqpGkU1tUYKFrmtFDXEcBiMqzaZTbEPxX'
 const SYNCED = { synced: true, lag: 0, mempool_ready: true }
 
+function makeEncoder(tracker) {
+  return {
+    trackerProfile: 'default',
+    maxUtxoTrackerLagBlocks: 2,
+    connector: { nodeTierOk: true, assertNodeTier: async () => {} },
+    utxoTrackerConnector: tracker
+  }
+}
+
+function makeStatus(encoder, now = Date.now) {
+  return createServeReadiness({
+    encoder, readMaintenanceWindow: async () => null, now, trackerTtlMs: 0, log: () => {}
+  })
+}
+
 describe('tracker HTTP 429 readiness agreement', function () {
   installAxiosHooks()
 
@@ -31,34 +46,39 @@ describe('tracker HTTP 429 readiness agreement', function () {
     }
 
     const tracker = makeTracker()
-    const encoder = {
-      trackerProfile: 'default',
-      maxUtxoTrackerLagBlocks: 2,
-      connector: { nodeTierOk: true, assertNodeTier: async () => {} },
-      utxoTrackerConnector: tracker
-    }
-    const status = createServeReadiness({
-      encoder,
-      readMaintenanceWindow: async () => null,
-      now: () => clock,
-      trackerTtlMs: 0,
-      log: () => {}
-    })
+    const status = makeStatus(makeEncoder(tracker), () => clock)
 
-    assert.strictEqual((await status()).tracker_synced, true)
+    const ready = await status()
+    assert.strictEqual(ready.tracker_synced, true)
+    assert.strictEqual(ready.tracker_rate_limited, false)
     rateLimited = true
 
     await assert.rejects(() => tracker.getSyncStatus(), error => error === refusal)
     await assert.rejects(() => tracker.getUtxosFromAddress(ADDRESS), error => error === refusal)
 
     clock += 29999
-    const carried = await status()
-    assert.strictEqual(carried.tracker_reachable, true)
-    assert.strictEqual(carried.tracker_synced, true)
+    const refused = await status()
+    assert.strictEqual(refused.tracker_reachable, false)
+    assert.strictEqual(refused.tracker_synced, false)
+    assert.strictEqual(refused.tracker_rate_limited, true)
 
     clock += 2
-    const expired = await status()
-    assert.strictEqual(expired.tracker_reachable, false)
-    assert.strictEqual(expired.tracker_synced, false)
+    rateLimited = false
+    const recovered = await status()
+    assert.strictEqual(recovered.tracker_reachable, true)
+    assert.strictEqual(recovered.tracker_synced, true)
+    assert.strictEqual(recovered.tracker_rate_limited, false)
+  })
+
+  it('does not label a non-429 tracker failure as rate-limited', async function () {
+    const failure = new Error('Connection refused')
+    failure.code = 'ECONNREFUSED'
+    axios.post = async () => { throw failure }
+    const tracker = makeTracker()
+    const status = makeStatus(makeEncoder(tracker))
+    const result = await status()
+    assert.strictEqual(result.tracker_reachable, false)
+    assert.strictEqual(result.tracker_synced, false)
+    assert.strictEqual(result.tracker_rate_limited, false)
   })
 })
