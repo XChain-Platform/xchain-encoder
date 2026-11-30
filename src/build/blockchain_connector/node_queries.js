@@ -31,6 +31,25 @@ function mempoolEntryAbsent(body) {
     return Boolean(error && error.code === -5);
 }
 
+function recordNodeTierMismatch(connector, reason) {
+    connector.nodeTierMismatch = reason;
+    delete connector._chainNameCache;
+}
+
+function recordNodeTierPass(connector) {
+    connector.nodeTierMismatch = null;
+    connector.nodeTierOk = true;
+}
+
+function recordNodeGenesisMismatch(connector, reason) {
+    connector.nodeGenesisMismatch = reason;
+}
+
+function clearNodeGenesisMismatch(connector) {
+    connector.nodeGenesisMismatch = null;
+    connector.nodeGenesisOk = true;
+}
+
 // Refuse a node whose block-0 hash differs from the pinned chainGenesisHash, as the decoder's verifyChainGenesis does.
 // (Skipped while unpinned; an unreadable hash warns once and is retried, and only a match is cached.)
 async function assertNodeGenesis(connector){
@@ -45,12 +64,11 @@ async function assertNodeGenesis(connector){
     }
     const reason = chainGenesisMismatch(connector.chainGenesisHash, reported);
     if (reason) {
-        connector.nodeTierMismatch = reason;
+        recordNodeGenesisMismatch(connector, reason);
         throw new OperationalError('NODE_CHAIN_MISMATCH', 'Coin node is on the wrong chain: ' + reason);
     }
     // Clear an earlier genesis mismatch only on a confirmed match, so readiness reopens with the money methods.
-    connector.nodeTierMismatch = null;
-    connector.nodeGenesisOk = true;
+    clearNodeGenesisMismatch(connector);
 }
 
 module.exports = {
@@ -68,10 +86,10 @@ module.exports = {
             }
             const reason = chainTierMismatch(this.consensusNetwork, chain);
             if (reason) {
-                this.nodeTierMismatch = reason;
+                recordNodeTierMismatch(this, reason);
                 throw new OperationalError('NODE_CHAIN_MISMATCH', 'Coin node is on the wrong network: ' + reason);
             }
-            if (chain !== undefined) this.nodeTierOk = true;
+            if (chain !== undefined) recordNodeTierPass(this);
         }
         await assertNodeGenesis(this);
     },

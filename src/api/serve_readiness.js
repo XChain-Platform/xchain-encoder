@@ -59,7 +59,7 @@ async function probeNodeTier(connector) {
             clearTimeout(timer)
         }
     }
-    const nodeTierMismatch = (connector && connector.nodeTierMismatch) || null
+    const nodeTierMismatch = (connector && (connector.nodeTierMismatch || connector.nodeGenesisMismatch)) || null
     const nodeTierChecked = Boolean(nodeTierMismatch) || Boolean(connector && connector.nodeTierOk === true)
     return { node_tier_mismatch: nodeTierMismatch, node_tier_checked: nodeTierChecked }
 }
@@ -153,10 +153,10 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // the same board-versus-encoder divergence the probe exists to prevent.
 //
 // node_tier_mismatch / node_tier_checked: the probe runs the same coin-node tier
-// check the money methods refuse a wrong-network node with, instead of reading a
-// flag only an earlier money call could have set. Only a confirmed mismatch is
-// unready; an unchecked tier (node unreachable, or slower than the deadline above)
-// stays fail-open exactly as the money methods are, and reads node_tier_checked:false.
+// and genesis checks the money methods use. It publishes either independently
+// latched mismatch reason. An unchecked tier (node unreachable, or slower than
+// the deadline above) stays fail-open exactly as the money methods are, and reads
+// node_tier_checked:false.
 //
 // readMaintenanceWindow is passed in by the caller, which binds it when its own
 // module loads, so a test that stubs it around that load still reaches the stub.
