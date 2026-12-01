@@ -12,6 +12,7 @@ const assert = require('assert')
 const axios = require('axios')
 const BlockchainConnector = require('../../../src/build/blockchain_connector')
 const CryptoNetworks = require('../../../src/build/crypto_networks')
+const { ParamTypeError } = require('../../../src/build/errors')
 const { logger } = require('../../../src/build/blockchain_connector/constants')
 
 const BTC_MAINNET = '000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f'
@@ -174,6 +175,9 @@ describe('CryptoNetworks.getChainGenesisHash()', () => {
         assert.strictEqual(CryptoNetworks.getChainGenesisHash(`${coin}-${net}`), null)
       }
     }
-    assert.strictEqual(CryptoNetworks.getChainGenesisHash('nocoin-mainnet'), null)
+  })
+
+  it('throws ParamTypeError for an unknown network', () => {
+    assert.throws(() => CryptoNetworks.getChainGenesisHash('nocoin-mainnet'), ParamTypeError)
   })
 })

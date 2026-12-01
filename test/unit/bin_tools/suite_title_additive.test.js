@@ -20,6 +20,8 @@ const { spawnSync } = require('child_process');
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const CLI = path.join(REPO_ROOT, 'bin', 'suite-title-map.js');
 const PIN = path.join(REPO_ROOT, 'bin', 'pins', 'at1-suite-titles.json');
+const RENAME_MAP = path.join(REPO_ROOT, 'bin', 'pins', 'suite-title-renames.json');
+const SPLIT_MAP = path.join(REPO_ROOT, 'bin', 'pins', 'suite-title-splits.json');
 const TMP_ROOT = path.join(REPO_ROOT, 'tmp');
 
 function loadPin() {
@@ -51,7 +53,8 @@ function compareThroughCli(pin) {
     const pinPath = path.join(dir, 'pin.json');
     try {
         fs.writeFileSync(pinPath, `${JSON.stringify(pin)}\n`);
-        const result = spawnSync(process.execPath, [CLI, '--script', 'test', '--compare', pinPath], {
+        const result = spawnSync(process.execPath, [CLI, '--script', 'test', '--compare', pinPath,
+            '--rename-map', RENAME_MAP, '--split-map', SPLIT_MAP], {
             cwd: REPO_ROOT,
             encoding: 'utf8',
             timeout: 15000,
