@@ -89,7 +89,7 @@ describe('GET /status node-tier readiness', function () {
   beforeEach(isolateTierFields)
   afterEach(restoreTierFields)
 
-  it('returns 503 and keeps a recorded tier mismatch while the recheck is unreadable', async function () {
+  it('returns 503 and publishes a recorded node-tier mismatch reason', async function () {
     encoder.connector.nodeTierMismatch = MAINNET_MISMATCH_REASON
     encoder.connector.chainName = async () => { throw new Error('connect ECONNREFUSED') }
 
