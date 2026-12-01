@@ -107,4 +107,20 @@ describe('BlockchainConnector.assertNodeTier() pass-through and caching', () => 
     await c.isRegtest()
     assert.strictEqual(counter.calls, 1)
   })
+
+  it('rechecks a mismatched cached chain and clears only the tier reason on a pass', async () => {
+    const answers = ['main', 'test']
+    let calls = 0
+    axios.post = async () => ({ data: { result: { chain: answers[calls++] } } })
+    const c = makeConnector('testnet')
+    c.nodeGenesisMismatch = 'pinned genesis mismatch'
+
+    await assert.rejects(c.assertNodeTier(), (err) => err.xchainCode === 'NODE_CHAIN_MISMATCH')
+    assert.strictEqual(c._chainNameCache, undefined)
+    await c.assertNodeTier()
+
+    assert.strictEqual(calls, 2)
+    assert.strictEqual(c.nodeTierMismatch, null)
+    assert.strictEqual(c.nodeGenesisMismatch, 'pinned genesis mismatch')
+  })
 })
