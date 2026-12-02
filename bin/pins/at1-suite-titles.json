@@ -1975,6 +1975,9 @@
       "create_tx aggregate build deadline releases every claimed legacy input when sequential lookups exceed the deadline",
       "create_tx aggregate build deadline uses a positive injected deadline and falls back for invalid values"
     ],
+    "c240cb261194deca": [
+      "create_tx aggregate build deadline handles a rejecting step when the deadline expired before the wait began"
+    ],
     "a54b04e2034f9891": [
       "UtxoTracker.getUtxosFromAddress() accepts an empty utxos array",
       "UtxoTracker.getUtxosFromAddress() handles multiple valid UTXOs correctly",
@@ -3339,6 +3342,7 @@
         "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "c660372eab4bb47a",
         "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
+        "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
         "test/unit/xchain_encoder/envelope_recognition_gate.test.js": "e349cec537f9beb2",
         "test/unit/xchain_encoder/prev_output_value_check.test/01_legacy_refusals.test.js": "d9588de8b6903a8b",
         "test/unit/xchain_encoder/prev_output_value_check.test/02_legacy_exact_amounts.test.js": "d487932ac997cf1e",
@@ -3716,6 +3720,7 @@
         "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "c660372eab4bb47a",
         "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
+        "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
         "test/unit/xchain_encoder/envelope_recognition_gate.test.js": "e349cec537f9beb2",
         "test/unit/xchain_encoder/prev_output_value_check.test/01_legacy_refusals.test.js": "d9588de8b6903a8b",
         "test/unit/xchain_encoder/prev_output_value_check.test/02_legacy_exact_amounts.test.js": "d487932ac997cf1e",

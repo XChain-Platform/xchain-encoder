@@ -81,9 +81,11 @@ function buildDeadlineError(deadlineMs, build){
 }
 
 async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
+    const pending = Promise.resolve(value)
+    // Attach before the early deadline check so a started step cannot reject unhandled.
+    pending.catch(() => {})
     const remainingMs = deadlineAt - Date.now()
     if (remainingMs <= 0) throw buildDeadlineError(deadlineMs, build)
-    const pending = Promise.resolve(value)
     let timer
     const deadline = new Promise((_, reject) => {
         timer = setTimeout(() => reject(buildDeadlineError(deadlineMs, build)), remainingMs)
@@ -92,7 +94,6 @@ async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
         return await Promise.race([pending, deadline])
     } finally {
         clearTimeout(timer)
-        pending.catch(() => {})
     }
 }
 
