@@ -23,6 +23,36 @@ const { OperationalError, ParamRangeError } = require('../../build/errors')
 const coins = require('../../coins')
 const { parsePreviousTransaction } = require('../../build/mweb_transaction')
 const { matchingLegacyRedeemScript } = require('./legacy_p2sh.js')
+const config = require('../../common/config')
+const { reservePrevTxBytes } = require('../../server/request_resources')
+
+const DEFAULT_MAX_PREV_TX_BYTES = 1024 * 1024
+const DEFAULT_MAX_PREV_TX_BYTES_PER_BUILD = 8 * 1024 * 1024
+const DEFAULT_MAX_INFLIGHT_PREV_TX_BYTES = 64 * 1024 * 1024
+
+function positiveLimit(raw, fallback){
+    const value = Number(raw)
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback
+}
+
+function previousTransactionLimits(){
+    return {
+        parent: positiveLimit(config.ENCODER_MAX_PREV_TX_BYTES, DEFAULT_MAX_PREV_TX_BYTES),
+        build: positiveLimit(config.ENCODER_MAX_PREV_TX_BYTES_PER_BUILD, DEFAULT_MAX_PREV_TX_BYTES_PER_BUILD),
+        inFlight: positiveLimit(config.ENCODER_MAX_INFLIGHT_PREV_TX_BYTES, DEFAULT_MAX_INFLIGHT_PREV_TX_BYTES)
+    }
+}
+
+function reservePreviousTransactionCopy(bytes, budget){
+    const limits = previousTransactionLimits()
+    if (budget.bytes + bytes > limits.build){
+        throw new ParamRangeError(
+            `selected inputs exceed the previous-transaction byte budget (${limits.build} bytes); split the spend`
+        )
+    }
+    reservePrevTxBytes(bytes, limits.inFlight)
+    budget.bytes += bytes
+}
 
 // Psbt.addInput re-checks every input already in the PSBT, re-parsing each witnessUtxo
 // script to test for taproot, so N inputs cost time in N squared: about 2.6 s at the
@@ -79,6 +109,13 @@ function* fetchPrevTx(connector, txid, memo, wireFormat){
     let entry = memo.get(txid)
     if (!entry){
         const hex = yield connector.getTransactionHex(txid)
+        const parentLimit = previousTransactionLimits().parent
+        const parentBytes = Math.ceil(hex.length / 2)
+        if (parentBytes > parentLimit){
+            throw new ParamRangeError(
+                `previous transaction ${txid} exceeds the byte budget (${parentBytes} bytes, maximum ${parentLimit})`
+            )
+        }
         try {
             entry = parsePreviousTransaction(hex, wireFormat, txid)
         } catch (err) {
@@ -93,7 +130,7 @@ function* fetchPrevTx(connector, txid, memo, wireFormat){
 }
 
 // nestedRedeem is the P2WPKH redeem script of a P2SH-P2WPKH input, signed as segwit.
-function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, estimatedTxSize, inputSatoshis, fetchedFromTracker, nestedRedeem, prevTxMemo = new Map()){
+function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, estimatedTxSize, inputSatoshis, fetchedFromTracker, nestedRedeem, prevTxMemo = new Map(), prevTxBudget = { bytes: 0 }){
     const wireFormat = wireFormatFor(this.networkKey)
     if (nestedRedeem || this.isSegwitUTXO(nextUtxo)){
         const nextInput = {
@@ -121,6 +158,7 @@ function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, est
             const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo, wireFormat)
             // Check the amount too: a hardware signer reads it from these bytes.
             assertPrevOutValueMatches(prev.tx, nextUtxo, fetchedFromTracker)
+            reservePreviousTransactionCopy(prev.bytes.length, prevTxBudget)
             nextInput.nonWitnessUtxo = Buffer.from(prev.bytes)
         }
         inputQueue.add(nextInput)
@@ -130,6 +168,7 @@ function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, est
         const prev = yield* fetchPrevTx(this.connector, nextUtxo.txid, prevTxMemo, wireFormat)
         // Check the stated amount against the node's copy before it enters the fee math.
         assertPrevOutValueMatches(prev.tx, nextUtxo, fetchedFromTracker)
+        reservePreviousTransactionCopy(prev.bytes.length, prevTxBudget)
         const nextInput = {
             hash: nextUtxo.txid,
             index: nextUtxo.vout,
@@ -145,4 +184,12 @@ function* addSelectedInput(inputQueue, nextUtxo, utxoSequence, attachPrevTx, est
     return { estimatedTxSize, inputSatoshis }
 }
 
-module.exports = { createInputQueue, addSelectedInput }
+// Copy the caller's funding transaction into one reveal leg; every leg holds a whole
+// copy, so each one is charged to the build's budget and lease before it is made.
+function copyRevealFundingTx(build, p2shHex){
+    if (!build.prevTxBudget) build.prevTxBudget = { bytes: 0 }
+    reservePreviousTransactionCopy(Buffer.byteLength(p2shHex, 'hex'), build.prevTxBudget)
+    return Buffer.from(p2shHex, 'hex')
+}
+
+module.exports = { createInputQueue, addSelectedInput, copyRevealFundingTx }

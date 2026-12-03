@@ -50,6 +50,7 @@ const XChainEncoder  = require('./XChainEncoder');
 const jsonRouter = require('express-json-rpc-router')
 const concurrencyGate = require('./server/concurrency_gate.js')
 const { isProbe, isSpecRequest } = require('./server/probe_request.js')
+const { requestResourceScope } = require('./server/request_resources.js')
 
 // Bound batch fan-out before dispatch because the rate limiter counts a batch as one request.
 // Refuse malformed or id-less entries because the router does not await notifications, which
@@ -143,6 +144,10 @@ if (trustProxy === 'true')       trustProxy = true;
 else if (trustProxy === 'false') trustProxy = false;
 else if (/^\d+$/.test(trustProxy)) trustProxy = parseInt(trustProxy, 10);
 app.set('trust proxy', trustProxy);
+
+// Keep caller identity and buffered PSBT bytes attached to the request until its
+// response is written, the connection closes, or the write deadline ends it.
+app.use(requestResourceScope)
 
 app.use(helmet());
 

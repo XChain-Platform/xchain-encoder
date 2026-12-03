@@ -96,7 +96,7 @@ function prepareTwoStepReveal(build){
     const commitTxid = tx.getId()
     const outpoint = `${commitTxid}:${commitVout}`
     const now = Date.now()
-    if (this.isOutpointReserved(outpoint, now)){
+    if (this.isOutpointReserved(outpoint, now, build.callReservations.scope)){
         throw new OperationalError(
             'ENVELOPE_COMMIT_OUTPOINT_RESERVED',
             `envelope commit output ${outpoint} is reserved by another transaction built inside the ` +
@@ -165,7 +165,9 @@ function finishTwoStepReveal(build){
     if (envelopeContext.revealPadNeeded){
         psbt.addOutput({ address: envelopeContext.revealChangeAddress, value: this.outputFloor })
     }
-    build.callReservations.buildTxid = this.refuseDuplicateBuild(psbt, Date.now())
+    const duplicateRecord = this.refuseDuplicateBuild(psbt, Date.now(), build.callReservations.scope)
+    build.callReservations.buildTxid = duplicateRecord.txid
+    build.callReservations.buildKey = duplicateRecord.buildKey
     return {
         psbt,
         encoding: Encoding.TAPROOT,

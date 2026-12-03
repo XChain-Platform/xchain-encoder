@@ -110,6 +110,7 @@ function initReservationMaps(){
     // MINTs on BTC testnet4 built the same transaction twice.
     // See RESERVATION_TTL_MS.
     this.outpointReservations = new Map()
+    this.reservationCounts = new Map()
     // unsigned txid -> expiry epoch ms of every transaction this process built
     // within RESERVATION_TTL_MS. Second line of defense behind the outpoint
     // map: a byte-identical rebuild hashes to the same txid, and returning it

@@ -71,6 +71,18 @@ const config = {
     get ENCODER_TRACKER_PROBE_TTL_MS() { return process.env.ENCODER_TRACKER_PROBE_TTL_MS; },
     get ENCODER_MAX_CONCURRENT_REQUESTS() { return process.env.ENCODER_MAX_CONCURRENT_REQUESTS; },
     get ENCODER_MAX_RPC_BATCH() { return process.env.ENCODER_MAX_RPC_BATCH; },
+    get ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE() { return process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE; },
+    get ENCODER_MAX_RESERVATIONS() { return process.env.ENCODER_MAX_RESERVATIONS; },
+    get ENCODER_MAX_PREV_TX_BYTES() { return process.env.ENCODER_MAX_PREV_TX_BYTES; },
+    get ENCODER_MAX_PREV_TX_BYTES_PER_BUILD() { return process.env.ENCODER_MAX_PREV_TX_BYTES_PER_BUILD; },
+    get ENCODER_MAX_INFLIGHT_PREV_TX_BYTES() { return process.env.ENCODER_MAX_INFLIGHT_PREV_TX_BYTES; },
+    get ENCODER_MAX_PREV_TX_BYTES_PER_CLIENT() { return process.env.ENCODER_MAX_PREV_TX_BYTES_PER_CLIENT; },
+    get ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES() { return process.env.ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES; },
+    get ENCODER_MAX_PSBT_BYTES() { return process.env.ENCODER_MAX_PSBT_BYTES; },
+    get ENCODER_MAX_PSBT_BYTES_PER_REQUEST() { return process.env.ENCODER_MAX_PSBT_BYTES_PER_REQUEST; },
+    get ENCODER_MAX_PSBT_BYTES_PER_CLIENT() { return process.env.ENCODER_MAX_PSBT_BYTES_PER_CLIENT; },
+    get ENCODER_MAX_INFLIGHT_PSBT_BYTES() { return process.env.ENCODER_MAX_INFLIGHT_PSBT_BYTES; },
+    get ENCODER_RESPONSE_WRITE_TIMEOUT_MS() { return process.env.ENCODER_RESPONSE_WRITE_TIMEOUT_MS; },
     // Operator override of the mainnet prelaunch refusal; raw string, parsed by assertNotMainnetPrelaunch below.
     get ENCODER_MAINNET_PRELAUNCH_OVERRIDE() { return process.env.ENCODER_MAINNET_PRELAUNCH_OVERRIDE; },
 };

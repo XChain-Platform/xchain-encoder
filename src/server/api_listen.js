@@ -38,6 +38,9 @@ function listenOrCrash(app, port) {
         if (err) throw err
         getLogger().info('API listening on port ' + server.address().port)
     })
+    server.requestTimeout = 30 * 1000
+    server.headersTimeout = 15 * 1000
+    server.connectionsCheckingInterval = 1000
     return server
 }
 

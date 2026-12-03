@@ -62,7 +62,9 @@ function finishBuild(build){
     // The txid rides back on the per-call reservation ledger so the ticket
     // minted for every guarded build can retire this record too.
     if (!(build.isReveal && callReservations.length === 0)) {
-        callReservations.buildTxid = this.refuseDuplicateBuild(psbt, Date.now())
+        const duplicateRecord = this.refuseDuplicateBuild(psbt, Date.now(), callReservations.scope)
+        callReservations.buildTxid = duplicateRecord.txid
+        callReservations.buildKey = duplicateRecord.buildKey
     }
 
     const result = {"psbt":psbt,"encoding":preparedData["encoding"]}

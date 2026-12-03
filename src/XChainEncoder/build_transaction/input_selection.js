@@ -122,7 +122,7 @@ function* selectInputs(build){
     this.evictExpiredReservations(now)
     let nextUtxoIndex = 0
     // One fetch and parse per parent txid for this build; never shared across builds.
-    const prevTxMemo = new Map()
+    const prevTxMemo = new Map(), prevTxBudget = { bytes: 0 }
     const inputQueue = createInputQueue(psbt)
     while (nextUtxoIndex < utxos.length){
         refuseCappedSelection.call(this, build, nextUtxoIndex, inputSatoshis, estimatedFee, selectedInputCount, now)
@@ -139,7 +139,7 @@ function* selectInputs(build){
         nextUtxo.value = parseSatoshiAmount(nextUtxo.value, `utxos[${nextUtxoIndex}].value`, { allowBig: true })
 
         const nestedRedeem = nestedP2wpkhRedeem.call(this, build, nextUtxo)
-        const added = yield* addSelectedInput.call(this, inputQueue, nextUtxo, utxoSequence, attachPrevTx, estimatedTxSize, inputSatoshis, build.fetchedFromTracker, nestedRedeem, prevTxMemo)
+        const added = yield* addSelectedInput.call(this, inputQueue, nextUtxo, utxoSequence, attachPrevTx, estimatedTxSize, inputSatoshis, build.fetchedFromTracker, nestedRedeem, prevTxMemo, prevTxBudget)
         estimatedTxSize = added.estimatedTxSize
         inputSatoshis = added.inputSatoshis
 
@@ -191,13 +191,13 @@ function refuseCappedSelection(build, nextUtxoIndex, inputSatoshis, estimatedFee
 }
 
 function remainingCandidatesCanFund(build, nextUtxoIndex, inputSatoshis, estimatedFee, now){
-    const { utxos, exactInputs, firstReservedOutpoint, outputSatoshis, softDustSurcharge } = build
+    const { utxos, exactInputs, firstReservedOutpoint, outputSatoshis, softDustSurcharge, callReservations } = build
     const required = outputSatoshis + BigInt(selectionTargetFee.call(this, estimatedFee, softDustSurcharge))
     let available = inputSatoshis
     for (let index = nextUtxoIndex; index < utxos.length; index++){
         const candidate = utxos[index]
         const key = outpointKey(candidate)
-        if (!exactInputs && key !== firstReservedOutpoint && this.isOutpointReserved(key, now)){
+        if (!exactInputs && key !== firstReservedOutpoint && this.isOutpointReserved(key, now, callReservations.scope)){
             continue
         }
         available += BigInt(parseSatoshiAmount(candidate.value, `utxos[${index}].value`, { allowBig: true }))
@@ -257,7 +257,7 @@ function skipReservedInput(callReservations, nextUtxo, exactInputs, firstReserve
         const key = outpointKey(nextUtxo)
         // Skip outpoints reserved by OTHER calls, but NOT the one this
         // call pre-reserved for ins[0] above (the obfuscation key binds to it).
-        if (key !== firstReservedOutpoint && this.isOutpointReserved(key, now)){
+        if (key !== firstReservedOutpoint && this.isOutpointReserved(key, now, callReservations.scope)){
             return true
         }
         if (key !== firstReservedOutpoint){

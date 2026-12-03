@@ -89,7 +89,7 @@ function claimExactInputs(callReservations, utxos, txidFirstInput){
     this.evictExpiredReservations(nowFirst)
     const heldByOthers = utxos
         .map(outpointKey)
-        .filter((k) => this.isOutpointReserved(k, nowFirst))
+        .filter((k) => this.isOutpointReserved(k, nowFirst, callReservations.scope))
     if (heldByOthers.length){
         throw new OperationalError(
             'INPUT_RESERVED',
@@ -117,7 +117,7 @@ function claimFirstFreeInput(callReservations, utxos, firstReservedOutpoint, txi
     for (let i = 0; i < utxos.length; i++){
         const u = utxos[i]
         const k = outpointKey(u)
-        if (!this.isOutpointReserved(k, nowFirst)){
+        if (!this.isOutpointReserved(k, nowFirst, callReservations.scope)){
             this.claimOutpoint(callReservations, k, nowFirst)
             firstReservedOutpoint = k
             txidFirstInput = u.txid

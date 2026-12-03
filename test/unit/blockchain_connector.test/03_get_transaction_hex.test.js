@@ -9,8 +9,27 @@
 // contact legal@dankest.llc.
 
 const assert = require('assert')
+const http = require('node:http')
 const axios = require('axios')
 const BlockchainConnector = require('../../../src/build/blockchain_connector')
+const { acquirePrevTxFetchSlot, prevTxFetchSlotStats } = require('../../../src/build/blockchain_connector/prev_tx_fetch_slots')
+const { runWithRequestResources } = require('../../../src/server/request_resources')
+
+async function withEnv (values, fn) {
+  const previous = {}
+  for (const [name, value] of Object.entries(values)) {
+    previous[name] = process.env[name]
+    process.env[name] = value
+  }
+  try {
+    return await fn()
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+}
 
 function makeConnector () {
   return new BlockchainConnector('127.0.0.1', 18332, 'rpcuser', 'rpcpass')
@@ -215,5 +234,84 @@ describe('BlockchainConnector.getTransactionHex() unknown txid', () => {
     stubAxiosPostThrow(original)
     const c = makeConnector()
     await assert.rejects(() => c.getTransactionHex(TXID), (err) => err === original)
+  })
+})
+
+describe('BlockchainConnector.getTransactionHex() reply bounds', () => {
+  registerAxiosHooks()
+  it('caps the verbose node response before axios buffers it', async () => {
+    const body = JSON.stringify({ result: { hex: '00'.repeat(1024 * 1024) } })
+    const server = http.createServer((req, res) => {
+      req.resume()
+      req.on('end', () => res.end(body))
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const c = new BlockchainConnector('127.0.0.1', server.address().port, 'rpcuser', 'rpcpass')
+    try {
+      assert.strictEqual((await c.getTransactionHex(TXID)).length, 2 * 1024 * 1024)
+      await withEnv({ ENCODER_MAX_PREV_TX_BYTES: '1' }, () => assert.rejects(
+        () => c.getTransactionHex(TXID),
+        (err) => /maxContentLength/.test(err.message)
+      ))
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
+  })
+
+  it('queues node fetches past the slot limit instead of refusing them', async () => {
+    let active = 0
+    let peak = 0
+    axios.post = async () => {
+      active++
+      peak = Math.max(peak, active)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      active--
+      return { data: { result: { hex: HEX } } }
+    }
+    const c = makeConnector()
+    const results = await withEnv({ ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES: '2' }, () => {
+      return Promise.all(Array.from({ length: 6 }, () => c.getTransactionHex(TXID)))
+    })
+    assert.deepStrictEqual(results, Array(6).fill(HEX))
+    assert.strictEqual(peak, 2, 'no more than the slot count may buffer node replies at once')
+    assert.deepStrictEqual(prevTxFetchSlotStats(), { active: 0, queued: 0 })
+  })
+})
+
+describe('previous-transaction fetch slots', () => {
+  it('refuses a fetch still queued at its wait deadline and frees every slot', async () => {
+    await withEnv({ ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES: '1' }, async () => {
+      const release = await acquirePrevTxFetchSlot(1000)
+      await assert.rejects(
+        () => acquirePrevTxFetchSlot(20),
+        (err) => err.operational === true && err.xchainCode === 'PREV_TX_FETCH_BUSY'
+      )
+      assert.deepStrictEqual(prevTxFetchSlotStats(), { active: 1, queued: 0 })
+      const queued = acquirePrevTxFetchSlot(1000)
+      release()
+      release()
+      const releaseQueued = await queued
+      assert.deepStrictEqual(prevTxFetchSlotStats(), { active: 1, queued: 0 })
+      releaseQueued()
+    })
+    assert.deepStrictEqual(prevTxFetchSlotStats(), { active: 0, queued: 0 })
+  })
+
+  it('serves queued fetches round-robin across clients', async () => {
+    const order = []
+    await withEnv({ ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES: '1' }, async () => {
+      const holder = await acquirePrevTxFetchSlot(1000)
+      const queue = (scope) => runWithRequestResources({ reservationScope: scope }, async () => {
+        const release = await acquirePrevTxFetchSlot(1000)
+        order.push(scope)
+        await new Promise((resolve) => setImmediate(resolve))
+        release()
+      })
+      const waits = ['ip:a', 'ip:a', 'ip:a', 'ip:b'].map(queue)
+      holder()
+      await Promise.all(waits)
+    })
+    assert.deepStrictEqual(order, ['ip:a', 'ip:b', 'ip:a', 'ip:a'])
+    assert.deepStrictEqual(prevTxFetchSlotStats(), { active: 0, queued: 0 })
   })
 })

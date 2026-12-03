@@ -18,6 +18,39 @@ const { logger, RPC_TIMEOUT } = require('./constants');
 const { sanitizeRpcError, rpcErrorDetail, nodeRequestError } = require('./rpc_helpers');
 const { chainTierMismatch, chainGenesisMismatch, chainGenesisUnpinned } = require('./chain_identity');
 const { OperationalError } = require('../errors');
+const config = require('../../common/config');
+const { acquirePrevTxFetchSlot } = require('./prev_tx_fetch_slots');
+
+const DEFAULT_MAX_PREV_TX_BYTES = 1024 * 1024;
+
+// Size the verbose reply ceiling from the parent cap: the reply carries the hex
+// (two characters per byte) plus decoded inputs and outputs, so allow twelve
+// characters per parent byte and a fixed allowance for the JSON envelope.
+function maxPrevTxResponseBytes() {
+    const configured = Number(config.ENCODER_MAX_PREV_TX_BYTES);
+    const parentLimit = Number.isSafeInteger(configured) && configured > 0
+        ? configured
+        : DEFAULT_MAX_PREV_TX_BYTES;
+    return parentLimit * 12 + 1024 * 1024;
+}
+
+// Hold a fetch slot for exactly as long as axios may buffer the reply.
+async function fetchTransactionResponse(connector, data) {
+    const responseLimit = maxPrevTxResponseBytes();
+    const release = await acquirePrevTxFetchSlot(RPC_TIMEOUT);
+    try {
+        return await axios.post(connector.url, data, {
+            auth: {
+                username: connector.rpcUser,
+                password: connector.rpcPassword,
+            },
+            timeout: RPC_TIMEOUT,
+            maxContentLength: responseLimit
+        });
+    } finally {
+        release();
+    }
+}
 
 // The node answered RPC -5 for a txid: a caller-named outpoint it does not know (or, for a
 // confirmed one, a node without txindex). Operational so the caller sees -32010 and the
@@ -228,13 +261,7 @@ module.exports = {
                 id: 1,
             };
 
-            const response = await axios.post(this.url, data, {
-                auth: {
-                    username: this.rpcUser,
-                    password: this.rpcPassword,
-                },
-                timeout: RPC_TIMEOUT
-            });
+            const response = await fetchTransactionResponse(this, data);
 
             const responseData = response.data;
 

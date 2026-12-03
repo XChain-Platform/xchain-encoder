@@ -25,6 +25,7 @@ const { asSatValue } = require('../script_amount_helpers.js')
 const { assertRevealFundingTxMatches } = require('../request_resolution.js')
 const { feeForVsize } = require('../fee_policy.js')
 const { ParamRangeError, ParamTypeError } = require('../../build/errors')
+const { copyRevealFundingTx } = require('./selected_inputs.js')
 
 // Decode the reveal's funding transaction; well-formed hex that does not decode is the caller's fault, as in broadcast_tx.
 function parseFundingTx(p2shHex){
@@ -84,14 +85,13 @@ function* spendP2shLeg(build, nextDataBuffer){
         hash:p2shHash,
         redeemScript:nextDataBuffer,
         index: voutPsbtIndex,
-        nonWitnessUtxo:Buffer.from(p2shHex, 'hex')
+        nonWitnessUtxo:copyRevealFundingTx(build, p2shHex)
     }
 
     psbt.addInput(nextInput)
     estimatedTxSize = estimatedTxSize + TxSizeEstimator.estimateInputSize(nextInput)
-    // Leg value this reveal input consumes; the surplus sweep
-    // after the emission loop needs the total to price the
-    // change output.
+    // Leg value this reveal input consumes; the surplus sweep after the
+    // emission loop needs the total to price the change output.
     phaseLegInputSatoshis = phaseLegInputSatoshis + BigInt(p2shTx.outs[voutPsbtIndex].value)
 
     voutPsbtIndex = voutPsbtIndex + 1
