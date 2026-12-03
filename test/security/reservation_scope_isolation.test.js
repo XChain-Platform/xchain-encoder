@@ -47,75 +47,81 @@ function cancelRecord (encoder) {
   }
 }
 
-describe('reservation scope isolation @security', function () {
-  it('lets another client build from the same public outpoint while preserving same-client blocking', async () => {
-    const encoder = makeEncoder(NETWORK)
-    const first = await buildExact(encoder, 'ip:client-a')
-    const second = await buildExact(encoder, 'ip:client-b')
+async function buildFromPublicOutpointAcrossClients () {
+  const encoder = makeEncoder(NETWORK)
+  const first = await buildExact(encoder, 'ip:client-a')
+  const second = await buildExact(encoder, 'ip:client-b')
 
-    assert.ok(first.psbt)
-    assert.ok(second.psbt)
+  assert.ok(first.psbt)
+  assert.ok(second.psbt)
+  await assert.rejects(
+    buildExact(encoder, 'ip:client-a'),
+    (err) => err.operational === true && err.xchainCode === 'INPUT_RESERVED'
+  )
+}
+
+async function releaseScopedClaimByTicket () {
+  const encoder = makeEncoder(NETWORK)
+  const first = await buildExact(encoder, 'ip:client-a')
+  const second = await buildExact(encoder, 'ip:client-b')
+
+  assert.deepStrictEqual(encoder.releaseReservation(second.reservation.id).released, [TXID_A + ':0'])
+  assert.strictEqual(encoder.isOutpointReserved(TXID_A + ':0', Date.now(), 'ip:client-a'), true)
+  assert.strictEqual(encoder.isOutpointReserved(TXID_A + ':0', Date.now(), 'ip:client-b'), false)
+  assert.ok(first.reservation)
+}
+
+async function enforcePerClientReservationCap () {
+  const previous = process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE
+  process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE = '1'
+  try {
+    const encoder = makeEncoder(NETWORK)
+    await buildExact(encoder, 'ip:client-a', TXID_A)
     await assert.rejects(
-      buildExact(encoder, 'ip:client-a'),
-      (err) => err.operational === true && err.xchainCode === 'INPUT_RESERVED'
+      buildExact(encoder, 'ip:client-a', TXID_B),
+      (err) => err.operational === true && err.xchainCode === 'RESERVATION_LIMIT'
     )
-  })
-
-  it('releases only the scoped claim named by a ticket', async () => {
-    const encoder = makeEncoder(NETWORK)
-    const first = await buildExact(encoder, 'ip:client-a')
-    const second = await buildExact(encoder, 'ip:client-b')
-
-    assert.deepStrictEqual(encoder.releaseReservation(second.reservation.id).released, [TXID_A + ':0'])
-    assert.strictEqual(encoder.isOutpointReserved(TXID_A + ':0', Date.now(), 'ip:client-a'), true)
-    assert.strictEqual(encoder.isOutpointReserved(TXID_A + ':0', Date.now(), 'ip:client-b'), false)
-    assert.ok(first.reservation)
-  })
-
-  it('refuses one client past its live reservation cap without affecting another client', async () => {
-    const previous = process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE
-    process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE = '1'
-    try {
-      const encoder = makeEncoder(NETWORK)
-      await buildExact(encoder, 'ip:client-a', TXID_A)
-      await assert.rejects(
-        buildExact(encoder, 'ip:client-a', TXID_B),
-        (err) => err.operational === true && err.xchainCode === 'RESERVATION_LIMIT'
-      )
-      const other = await buildExact(encoder, 'ip:client-b', TXID_B)
-      assert.ok(other.psbt)
-    } finally {
-      if (previous === undefined) delete process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE
-      else process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE = previous
-    }
-  })
-
-  it('keeps an envelope-cancel claim private to the client that built it', async () => {
-    const encoder = makeEncoder(NETWORK)
-    encoder.connector.getNetworkInfo = async () => ({ relayfee: 0.00001 })
-    encoder.connector.getFeePerKilobyte = async () => 0.00001
-    const cancel = await runWithRequestResources(
-      { reservationScope: 'ip:client-a' },
-      () => encoder.createEnvelopeCancelTransaction(cancelRecord(encoder))
-    )
-    const other = await buildExact(encoder, 'ip:client-b')
-    assert.ok(cancel.psbt)
+    const other = await buildExact(encoder, 'ip:client-b', TXID_B)
     assert.ok(other.psbt)
-  })
+  } finally {
+    if (previous === undefined) delete process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE
+    else process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE = previous
+  }
+}
 
-  it('fails open with a warning when the global reservation map is full', async () => {
-    const previous = process.env.ENCODER_MAX_RESERVATIONS
-    process.env.ENCODER_MAX_RESERVATIONS = '1'
-    try {
-      const encoder = makeEncoder(NETWORK)
-      await buildExact(encoder, 'ip:client-a', TXID_A)
-      const result = await buildExact(encoder, 'ip:client-b', TXID_B)
-      assert.ok(result.warnings.some(w => w.code === 'RESERVATION_CAPACITY_BYPASSED'))
-      assert.strictEqual(result.reservation, undefined)
-      assert.strictEqual(encoder.outpointReservations.size, 1)
-    } finally {
-      if (previous === undefined) delete process.env.ENCODER_MAX_RESERVATIONS
-      else process.env.ENCODER_MAX_RESERVATIONS = previous
-    }
-  })
+async function isolateEnvelopeCancelClaim () {
+  const encoder = makeEncoder(NETWORK)
+  encoder.connector.getNetworkInfo = async () => ({ relayfee: 0.00001 })
+  encoder.connector.getFeePerKilobyte = async () => 0.00001
+  const cancel = await runWithRequestResources(
+    { reservationScope: 'ip:client-a' },
+    () => encoder.createEnvelopeCancelTransaction(cancelRecord(encoder))
+  )
+  const other = await buildExact(encoder, 'ip:client-b')
+  assert.ok(cancel.psbt)
+  assert.ok(other.psbt)
+}
+
+async function bypassFullGlobalReservationMap () {
+  const previous = process.env.ENCODER_MAX_RESERVATIONS
+  process.env.ENCODER_MAX_RESERVATIONS = '1'
+  try {
+    const encoder = makeEncoder(NETWORK)
+    await buildExact(encoder, 'ip:client-a', TXID_A)
+    const result = await buildExact(encoder, 'ip:client-b', TXID_B)
+    assert.ok(result.warnings.some(w => w.code === 'RESERVATION_CAPACITY_BYPASSED'))
+    assert.strictEqual(result.reservation, undefined)
+    assert.strictEqual(encoder.outpointReservations.size, 1)
+  } finally {
+    if (previous === undefined) delete process.env.ENCODER_MAX_RESERVATIONS
+    else process.env.ENCODER_MAX_RESERVATIONS = previous
+  }
+}
+
+describe('reservation scope isolation @security', function () {
+  it('lets another client build from the same public outpoint while preserving same-client blocking', buildFromPublicOutpointAcrossClients)
+  it('releases only the scoped claim named by a ticket', releaseScopedClaimByTicket)
+  it('refuses one client past its live reservation cap without affecting another client', enforcePerClientReservationCap)
+  it('keeps an envelope-cancel claim private to the client that built it', isolateEnvelopeCancelClaim)
+  it('fails open with a warning when the global reservation map is full', bypassFullGlobalReservationMap)
 })

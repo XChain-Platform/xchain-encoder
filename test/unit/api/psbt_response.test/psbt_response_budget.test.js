@@ -11,11 +11,11 @@
 'use strict'
 
 const assert = require('assert')
-const { psbtToBoundedHex } = require('../../../src/api/psbt_response')
-const { createJsonRpcController } = require('../../../src/api/json_rpc_methods')
-const { resourceUsage, runWithRequestResources } = require('../../../src/server/request_resources')
-const factory = require('../../integration/helpers/utxoFactory')
-const actions = require('../../integration/helpers/actionFactory')
+const { psbtToBoundedHex } = require('../../../../src/api/psbt_response')
+const { createJsonRpcController } = require('../../../../src/api/json_rpc_methods')
+const { resourceUsage, runWithRequestResources } = require('../../../../src/server/request_resources')
+const factory = require('../../../integration/helpers/utxoFactory')
+const actions = require('../../../integration/helpers/actionFactory')
 const { TXID_A, makeEncoder, makeLegacyUtxo, attachPrevTxs } = factory
 const DOGE = 'dogecoin-regtest'
 const DOGE_ADDR = factory.getTestAddress(DOGE)
