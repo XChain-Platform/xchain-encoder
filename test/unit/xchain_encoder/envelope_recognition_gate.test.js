@@ -57,7 +57,7 @@ function gateWith(height, tip) {
     // map the height under test onto a real network key carrying it
     const key = height === 0 ? 'bitcoin-regtest'
               : height === BTC_MAINNET_HEIGHT ? 'bitcoin-mainnet'
-              : 'dogecoin-mainnet';               // the null (never) case
+              : 'dogecoin-testnet';                // the null (never) case; DOGE testnet stays null
     return gateWithKey(key, tip);
 }
 async function refuses(height, tip, codeOrType) {
@@ -123,7 +123,8 @@ describe('assertEnvelopeRecognized()', function () {
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('litecoin-mainnet'), 3153500);
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('bitcoin-testnet'), 0);
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('bitcoin-regtest'), 0);
-        assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-mainnet'), null);
+        assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-mainnet'), 0);
+        assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-testnet'), null);
     });
 });
 
