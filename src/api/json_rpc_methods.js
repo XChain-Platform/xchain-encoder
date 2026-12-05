@@ -21,6 +21,7 @@
 
 const bitcoin = require('bitcoinjs-lib')
 const XChainEncoder  = require('../XChainEncoder');
+const { encoderCoin, firstInputSource } = require('../common/prelaunch_input_source')
 const validator = require('../common/validator')
 const { HEX_64_RE } = require('../common/validator/constants')
 const { upstreamErrorMessage, nodeReasonCode, logErrorOnce, isTransportError } = require('../common/error_sanitize')
@@ -159,7 +160,6 @@ return {
             throw toRpcError(err)
         }
 
-        config.assertNotMainnetPrelaunch(encoder, params)
         await assertNodeTierOrRpcError(encoder)
         let psbt
         try {
@@ -171,6 +171,8 @@ return {
                     params.encoding, params.change, params.p2shHash, params.p2shHex,
                     params.compressedPubKey, params.unconfirmed, params.feePerKb, params.dust,
                     params.feeQuote, params.attachPrevTx, params.compress, params.options)
+                const selectedSource = firstInputSource(psbt && psbt.psbt, encoder)
+                config.assertNotMainnetPrelaunch(encoder, params, selectedSource, encoderCoin(encoder))
                 psbt["psbt"] = psbtToBoundedHex(psbt["psbt"], 'psbt')
                 // TAPROOT envelope: one call returns the {commit, reveal} pair;
                 // the caller signs both and broadcasts commit then reveal.
@@ -182,6 +184,7 @@ return {
             // Map the fault: a tracker refusal is operational (-32010), a plain node Error a
             // generic -32603; the SDK retries neither body error, so any retry is the caller's
             if (psbt && psbt.reservation) encoder.releaseReservation(psbt.reservation.id)
+            if (err && err.code === -32010 && err.data && err.data.reason === 'MAINNET_PRELAUNCH') throw err
             throw toRpcError(err)
         }
         return psbt;
