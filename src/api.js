@@ -50,7 +50,7 @@ const XChainEncoder  = require('./XChainEncoder');
 const jsonRouter = require('express-json-rpc-router')
 const concurrencyGate = require('./server/concurrency_gate.js')
 const { isProbe, isSpecRequest } = require('./server/probe_request.js')
-const { requestResourceScope } = require('./server/request_resources.js')
+const { rateLimitClientKey, requestResourceScope } = require('./server/request_resources.js')
 
 // Bound batch fan-out before dispatch because the rate limiter counts a batch as one request.
 // Refuse malformed or id-less entries because the router does not await notifications, which
@@ -178,6 +178,7 @@ const ENCODER_RATE_LIMIT_RPM = parseInt(config.ENCODER_RATE_LIMIT_RPM, 10) || 60
 const limiter = rateLimit({
     windowMs: ENCODER_RATE_LIMIT_WINDOW_MS,
     limit: ENCODER_RATE_LIMIT_RPM,
+    keyGenerator: rateLimitClientKey,
     standardHeaders: true,
     legacyHeaders: false,
     // Counts refusals instead of logging one line per request; see

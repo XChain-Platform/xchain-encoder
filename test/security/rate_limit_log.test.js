@@ -218,6 +218,7 @@ describe('Security: rate-limit refusal counter/logger', () => {
             const rateLimitCall = extractBalanced(src, openIdx)
 
             assert.match(rateLimitCall, /handler:\s*limitedHandler\(/)
+            assert.match(rateLimitCall, /keyGenerator:\s*rateLimitClientKey/)
 
             // Strip the nested limitedHandler(...) call (which legitimately carries
             // its own `message:` field) before checking the outer options object

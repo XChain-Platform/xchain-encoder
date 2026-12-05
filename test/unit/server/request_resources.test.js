@@ -14,7 +14,7 @@ const assert = require('assert')
 const http = require('node:http')
 const { EventEmitter } = require('node:events')
 const {
-  currentReservationScope, requestResourceScope, reservePrevTxBytes, reservePsbtBytes,
+  clientKeyFromIp, currentReservationScope, requestResourceScope, reservePrevTxBytes, reservePsbtBytes,
   resourceUsage, runWithRequestResources, withBuildResources
 } = require('../../../src/server/request_resources')
 
@@ -66,6 +66,17 @@ describe('request resource budgets', function () {
       response.emit('finish')
     })
     assert.strictEqual(observed, 'ip:203.0.113.9')
+  })
+
+  it('groups IPv6 request scopes by the limiter IPv6 subnet', () => {
+    assert.strictEqual(
+      clientKeyFromIp('2001:db8:1234:5678::1'),
+      clientKeyFromIp('2001:db8:1234:56ff::2')
+    )
+    assert.notStrictEqual(
+      clientKeyFromIp('2001:db8:1234:56ff::2'),
+      clientKeyFromIp('2001:db8:1234:5700::1')
+    )
   })
 
   it('releases a build lease when the build settles, including when it throws', async () => {

@@ -144,7 +144,13 @@ module.exports = {
                 )
             }
             const globalLimit = positiveInteger(config.ENCODER_MAX_RESERVATIONS, DEFAULT_MAX_RESERVATIONS)
-            if (this.outpointReservations.size >= globalLimit) return null
+            if (this.outpointReservations.size >= globalLimit) {
+                throw new OperationalError(
+                    'RESERVATION_LIMIT',
+                    'The encoder reservation table is full; release reservations or retry shortly',
+                    { maximum: globalLimit }
+                )
+            }
             this.reservationCounts.set(scope, scopeCount + 1)
         }
         this.outpointReservations.set(scopedKey, expiry)
@@ -156,10 +162,6 @@ module.exports = {
     claimOutpoint(callReservations, key, now) {
         const scope = callReservations.scope || DEFAULT_RESERVATION_SCOPE
         const expiry = this.reserveOutpoint(key, now, scope)
-        if (expiry === null) {
-            callReservations.reservationBypassed = true
-            return null
-        }
         const claim = { key: reservationKey(scope, key), expiry }
         if (scope !== DEFAULT_RESERVATION_SCOPE) claim.outpoint = key
         callReservations.push(claim)

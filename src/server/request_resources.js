@@ -19,6 +19,7 @@
 'use strict'
 
 const { AsyncLocalStorage } = require('node:async_hooks')
+const { ipKeyGenerator } = require('express-rate-limit')
 const config = require('../common/config')
 const { OperationalError } = require('../build/errors')
 
@@ -30,6 +31,15 @@ const storage = new AsyncLocalStorage()
 const leaseStorage = new AsyncLocalStorage()
 const prevTxPool = { total: 0, byScope: new Map() }
 const psbtPool = { total: 0, byScope: new Map() }
+const IPV6_CLIENT_SUBNET = 56
+
+function clientKeyFromIp (ip) {
+    return ipKeyGenerator(String(ip || 'unknown'), IPV6_CLIENT_SUBNET)
+}
+
+function rateLimitClientKey (req) {
+    return ipKeyGenerator(String(req.ip || 'unknown'), IPV6_CLIENT_SUBNET)
+}
 
 const PREV_TX_REFUSALS = {
     client: ['PREV_TX_CLIENT_LIMIT', 'This client holds its share of previous-transaction memory; retry after its other builds finish'],
@@ -124,7 +134,7 @@ function armWriteDeadline (res, store, onArm) {
 }
 
 function requestResourceScope (req, res, next) {
-    const store = makeStore({ reservationScope: `ip:${req.ip || 'unknown'}` })
+    const store = makeStore({ reservationScope: `ip:${clientKeyFromIp(req.ip)}` })
     storage.run(store, () => {
         let deadline = null
         const release = () => {
@@ -206,6 +216,8 @@ function resourceUsage () {
 
 module.exports = {
     DEFAULT_RESERVATION_SCOPE,
+    clientKeyFromIp,
+    rateLimitClientKey,
     currentReservationScope,
     requestResourceScope,
     reservePsbtBytes,

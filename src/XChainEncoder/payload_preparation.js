@@ -167,13 +167,6 @@ module.exports = {
         }
         const reservation = this.mintReservationTicket(callReservations, Date.now())
         if (reservation && result && typeof result === 'object') result.reservation = reservation
-        if (callReservations.reservationBypassed && result && typeof result === 'object') {
-            if (!result.warnings) result.warnings = []
-            result.warnings.push({
-                code: 'RESERVATION_CAPACITY_BYPASSED',
-                message: 'The global reservation limit is full; this build did not reserve all selected inputs'
-            })
-        }
         return result
     },
 }

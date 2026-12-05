@@ -108,9 +108,10 @@ async function bypassFullGlobalReservationMap () {
   try {
     const encoder = makeEncoder(NETWORK)
     await buildExact(encoder, 'ip:client-a', TXID_A)
-    const result = await buildExact(encoder, 'ip:client-b', TXID_B)
-    assert.ok(result.warnings.some(w => w.code === 'RESERVATION_CAPACITY_BYPASSED'))
-    assert.strictEqual(result.reservation, undefined)
+    await assert.rejects(
+      buildExact(encoder, 'ip:client-b', TXID_B),
+      (err) => err.operational === true && err.xchainCode === 'RESERVATION_LIMIT'
+    )
     assert.strictEqual(encoder.outpointReservations.size, 1)
   } finally {
     if (previous === undefined) delete process.env.ENCODER_MAX_RESERVATIONS

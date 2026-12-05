@@ -99,8 +99,8 @@ npm run api
 | `API_KEY` | No | Disabled | API key for `x-api-key` header authentication |
 | `ENCODER_RATE_LIMIT_RPM` | No | `60` | Maximum requests per minute per IP |
 | `ENCODER_MAX_RPC_BATCH` | No | `20` | Maximum JSON-RPC batch array length per request |
-| `ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE` | No | `5000` | Maximum live input reservations held by one client IP. Requests above the limit fail with `RESERVATION_LIMIT` |
-| `ENCODER_MAX_RESERVATIONS` | No | `200000` | Global live input-reservation cap. Builds still complete after the cap but return a `RESERVATION_CAPACITY_BYPASSED` warning |
+| `ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE` | No | `5000` | Maximum live input reservations held by one client IP, with IPv6 grouped by /56 like the request limiter. Requests above the limit fail with `RESERVATION_LIMIT` |
+| `ENCODER_MAX_RESERVATIONS` | No | `200000` | Global live input-reservation cap. Builds above the cap fail with `RESERVATION_LIMIT` instead of completing without reservations |
 | `ENCODER_MAX_PREV_TX_BYTES` | No | `1048576` | Maximum raw bytes in one previous transaction attached to a PSBT input |
 | `ENCODER_MAX_PREV_TX_BYTES_PER_BUILD` | No | `8388608` | Cumulative previous-transaction bytes copied into one PSBT, counting the funding transaction once per P2SH reveal leg |
 | `ENCODER_MAX_INFLIGHT_PREV_TX_BYTES` | No | `67108864` | Global previous-transaction bytes copied into PSBTs by builds still running; each build's share is released once its PSBT is serialized. Requests above it fail with `PREV_TX_MEMORY_BUSY` |
