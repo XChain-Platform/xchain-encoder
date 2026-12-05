@@ -30,3 +30,4 @@ xchain-sdk
 xchain-utxo-tracker
 # The mainnet prelaunch validator wire-format set against the consensus copy.
 xchain-indexer
+xchain-vm
