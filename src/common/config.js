@@ -30,6 +30,7 @@
 'use strict';
 
 const { VALIDATOR_WIRE_FORMATS, isValidatorWireAction } = require('../protocol/validator_wire_actions')
+const { isPrelaunchSeedSource } = require('./prelaunch_seed_sources')
 
 const config = {
     // codemod:env-entries
@@ -94,11 +95,12 @@ const OVERRIDE_TRUE = new Set(['1', 'true', 'yes', 'on'])
 // create_tx guard: a mainnet encoder refuses a build before launch (-32010 MAINNET_PRELAUNCH) unless
 // its data is a validator wire action by name and format, the set consensus admits pre-launch, or
 // ENCODER_MAINNET_PRELAUNCH_OVERRIDE is 1/true/yes/on, read live.
-function assertNotMainnetPrelaunch(encoder, params, now = Date.now) {
+function assertNotMainnetPrelaunch(encoder, params, source, coin, now = Date.now) {
     if (encoder.consensusNetwork !== 'mainnet' || Math.floor(now() / 1000) >= MAINNET_LAUNCH_TS) return
     if (OVERRIDE_TRUE.has(String(config.ENCODER_MAINNET_PRELAUNCH_OVERRIDE || '').trim().toLowerCase())) return
     const data = Buffer.isBuffer(params.data) ? params.data.toString('utf8') : params.data
     if (isValidatorWireAction(data)) return
+    if (isPrelaunchSeedSource(source, coin)) return
     const e = new Error('Mainnet is not open yet: only validator actions can be built before launch')
     e.code = -32010
     e.data = { reason: 'MAINNET_PRELAUNCH', opens_at: MAINNET_LAUNCH_TS }
