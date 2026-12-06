@@ -21,6 +21,7 @@
 
 const bitcoin = require('bitcoinjs-lib')
 const XChainEncoder  = require('../XChainEncoder');
+const { encoderCoin, firstInputSource } = require('../common/prelaunch_input_source')
 const validator = require('../common/validator')
 const { HEX_64_RE } = require('../common/validator/constants')
 const { upstreamErrorMessage, nodeReasonCode, logErrorOnce, isTransportError } = require('../common/error_sanitize')
@@ -32,6 +33,8 @@ const { createServeReadiness } = require('./serve_readiness')
 const { getTxStatus } = require('./tx_status')
 const config = require('../common/config')
 const logger = getLogger();
+const { psbtToBoundedHex } = require('./psbt_response')
+const { withBuildResources } = require('../server/request_resources')
 
 // Each builder closes one group of methods over the encoder (and, for fees,
 // the network name); the factory composes the groups into one controller. The
@@ -157,27 +160,32 @@ return {
             throw toRpcError(err)
         }
 
-        config.assertNotMainnetPrelaunch(encoder, params)
         await assertNodeTierOrRpcError(encoder)
         let psbt
         try {
-            psbt = await encoder.createTransaction(
-                params.utxos, params.pubkey, params.customOutputs,
-                params.data, params.rawData, params.fee, params.rbf,
-                params.encoding, params.change, params.p2shHash, params.p2shHex,
-                params.compressedPubKey, params.unconfirmed, params.feePerKb, params.dust,
-                params.feeQuote, params.attachPrevTx, params.compress, params.options)
+            // Previous-transaction copies stay charged until the PSBT holding them is serialized.
+            await withBuildResources(async () => {
+                psbt = await encoder.createTransaction(
+                    params.utxos, params.pubkey, params.customOutputs,
+                    params.data, params.rawData, params.fee, params.rbf,
+                    params.encoding, params.change, params.p2shHash, params.p2shHex,
+                    params.compressedPubKey, params.unconfirmed, params.feePerKb, params.dust,
+                    params.feeQuote, params.attachPrevTx, params.compress, params.options)
+                const selectedSource = firstInputSource(psbt && psbt.psbt, encoder)
+                config.assertNotMainnetPrelaunch(encoder, params, selectedSource, encoderCoin(encoder))
+                psbt["psbt"] = psbtToBoundedHex(psbt["psbt"], 'psbt')
+                // TAPROOT envelope: one call returns the {commit, reveal} pair;
+                // the caller signs both and broadcasts commit then reveal.
+                if (psbt["revealPsbt"]) {
+                    psbt["revealPsbt"] = psbtToBoundedHex(psbt["revealPsbt"], 'revealPsbt')
+                }
+            })
         } catch (err) {
             // Map the fault: a tracker refusal is operational (-32010), a plain node Error a
             // generic -32603; the SDK retries neither body error, so any retry is the caller's
+            if (psbt && psbt.reservation) encoder.releaseReservation(psbt.reservation.id)
+            if (err && err.code === -32010 && err.data && err.data.reason === 'MAINNET_PRELAUNCH') throw err
             throw toRpcError(err)
-        }
-
-        psbt["psbt"] = psbt["psbt"].toHex()
-        // TAPROOT envelope: one call returns the {commit, reveal}
-        // pair; the caller signs both and broadcasts commit then reveal.
-        if (psbt["revealPsbt"]) {
-            psbt["revealPsbt"] = psbt["revealPsbt"].toHex()
         }
         return psbt;
     },
@@ -201,11 +209,14 @@ return {
         await assertNodeTierOrRpcError(encoder)
         let result
         try {
-            result = await encoder.createEnvelopeCancelTransaction(rawParams)
+            await withBuildResources(async () => {
+                result = await encoder.createEnvelopeCancelTransaction(rawParams)
+                result.psbt = psbtToBoundedHex(result.psbt, 'psbt')
+            })
         } catch (err) {
+            if (result && result.reservation) encoder.releaseReservation(result.reservation.id)
             throw toRpcError(err)
         }
-        result.psbt = result.psbt.toHex()
         return result
     },
 }

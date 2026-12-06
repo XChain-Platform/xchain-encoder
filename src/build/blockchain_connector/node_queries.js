@@ -18,6 +18,39 @@ const { logger, RPC_TIMEOUT } = require('./constants');
 const { sanitizeRpcError, rpcErrorDetail, nodeRequestError } = require('./rpc_helpers');
 const { chainTierMismatch, chainGenesisMismatch, chainGenesisUnpinned } = require('./chain_identity');
 const { OperationalError } = require('../errors');
+const config = require('../../common/config');
+const { acquirePrevTxFetchSlot } = require('./prev_tx_fetch_slots');
+
+const DEFAULT_MAX_PREV_TX_BYTES = 1024 * 1024;
+
+// Size the verbose reply ceiling from the parent cap: the reply carries the hex
+// (two characters per byte) plus decoded inputs and outputs, so allow twelve
+// characters per parent byte and a fixed allowance for the JSON envelope.
+function maxPrevTxResponseBytes() {
+    const configured = Number(config.ENCODER_MAX_PREV_TX_BYTES);
+    const parentLimit = Number.isSafeInteger(configured) && configured > 0
+        ? configured
+        : DEFAULT_MAX_PREV_TX_BYTES;
+    return parentLimit * 12 + 1024 * 1024;
+}
+
+// Hold a fetch slot for exactly as long as axios may buffer the reply.
+async function fetchTransactionResponse(connector, data) {
+    const responseLimit = maxPrevTxResponseBytes();
+    const release = await acquirePrevTxFetchSlot(RPC_TIMEOUT);
+    try {
+        return await axios.post(connector.url, data, {
+            auth: {
+                username: connector.rpcUser,
+                password: connector.rpcPassword,
+            },
+            timeout: RPC_TIMEOUT,
+            maxContentLength: responseLimit
+        });
+    } finally {
+        release();
+    }
+}
 
 // The node answered RPC -5 for a txid: a caller-named outpoint it does not know (or, for a
 // confirmed one, a node without txindex). Operational so the caller sees -32010 and the
@@ -29,6 +62,25 @@ function prevTxNotFound(txid) {
 function mempoolEntryAbsent(body) {
     const error = body && body.error;
     return Boolean(error && error.code === -5);
+}
+
+function recordNodeTierMismatch(connector, reason) {
+    connector.nodeTierMismatch = reason;
+    delete connector._chainNameCache;
+}
+
+function recordNodeTierPass(connector) {
+    connector.nodeTierMismatch = null;
+    connector.nodeTierOk = true;
+}
+
+function recordNodeGenesisMismatch(connector, reason) {
+    connector.nodeGenesisMismatch = reason;
+}
+
+function clearNodeGenesisMismatch(connector) {
+    connector.nodeGenesisMismatch = null;
+    connector.nodeGenesisOk = true;
 }
 
 // Refuse a node whose block-0 hash differs from the pinned chainGenesisHash, as the decoder's verifyChainGenesis does.
@@ -45,12 +97,11 @@ async function assertNodeGenesis(connector){
     }
     const reason = chainGenesisMismatch(connector.chainGenesisHash, reported);
     if (reason) {
-        connector.nodeTierMismatch = reason;
+        recordNodeGenesisMismatch(connector, reason);
         throw new OperationalError('NODE_CHAIN_MISMATCH', 'Coin node is on the wrong chain: ' + reason);
     }
     // Clear an earlier genesis mismatch only on a confirmed match, so readiness reopens with the money methods.
-    connector.nodeTierMismatch = null;
-    connector.nodeGenesisOk = true;
+    clearNodeGenesisMismatch(connector);
 }
 
 module.exports = {
@@ -68,10 +119,10 @@ module.exports = {
             }
             const reason = chainTierMismatch(this.consensusNetwork, chain);
             if (reason) {
-                this.nodeTierMismatch = reason;
+                recordNodeTierMismatch(this, reason);
                 throw new OperationalError('NODE_CHAIN_MISMATCH', 'Coin node is on the wrong network: ' + reason);
             }
-            if (chain !== undefined) this.nodeTierOk = true;
+            if (chain !== undefined) recordNodeTierPass(this);
         }
         await assertNodeGenesis(this);
     },
@@ -210,13 +261,7 @@ module.exports = {
                 id: 1,
             };
 
-            const response = await axios.post(this.url, data, {
-                auth: {
-                    username: this.rpcUser,
-                    password: this.rpcPassword,
-                },
-                timeout: RPC_TIMEOUT
-            });
+            const response = await fetchTransactionResponse(this, data);
 
             const responseData = response.data;
 

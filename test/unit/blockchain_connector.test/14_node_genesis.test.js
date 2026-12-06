@@ -12,6 +12,7 @@ const assert = require('assert')
 const axios = require('axios')
 const BlockchainConnector = require('../../../src/build/blockchain_connector')
 const CryptoNetworks = require('../../../src/build/crypto_networks')
+const { ParamTypeError } = require('../../../src/build/errors')
 const { logger } = require('../../../src/build/blockchain_connector/constants')
 
 const BTC_MAINNET = '000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f'
@@ -87,7 +88,7 @@ describe('BlockchainConnector.assertNodeTier() block-0 hash pin', () => {
     await assert.rejects(connector.assertNodeTier(), isChainMismatch)
     await assert.rejects(connector.assertNodeTier(), isChainMismatch)
     assert.strictEqual(counts.getblockhash, 2)
-    assert.ok(connector.nodeTierMismatch.includes(DOGE_MAINNET), connector.nodeTierMismatch)
+    assert.ok(connector.nodeGenesisMismatch.includes(DOGE_MAINNET), connector.nodeGenesisMismatch)
   })
 
   it('never asks for the hash when the tier already refused the node', async () => {
@@ -106,10 +107,10 @@ describe('BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded
     const connector = makeConnector('mainnet', BTC_MAINNET)
     stubNode('main', { result: DOGE_MAINNET }, counts)
     await assert.rejects(connector.assertNodeTier(), isChainMismatch)
-    assert.ok(connector.nodeTierMismatch)
+    assert.ok(connector.nodeGenesisMismatch)
     stubNode('main', { result: BTC_MAINNET }, counts)
     await connector.assertNodeTier()
-    assert.strictEqual(connector.nodeTierMismatch, null)
+    assert.strictEqual(connector.nodeGenesisMismatch, null)
     assert.strictEqual(connector.nodeGenesisOk, true)
   })
 
@@ -120,7 +121,22 @@ describe('BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded
     await assert.rejects(connector.assertNodeTier(), isChainMismatch)
     stubNode('main', { error: { code: -8, message: 'x' } }, counts)
     await connector.assertNodeTier()
-    assert.ok(connector.nodeTierMismatch.includes(DOGE_MAINNET), connector.nodeTierMismatch)
+    assert.ok(connector.nodeGenesisMismatch.includes(DOGE_MAINNET), connector.nodeGenesisMismatch)
+  })
+
+  it('keeps tier and genesis mismatch state independent', async () => {
+    const counts = {}
+    const connector = makeConnector('mainnet', BTC_MAINNET)
+    stubNode('main', { result: DOGE_MAINNET }, counts)
+    await assert.rejects(connector.assertNodeTier(), isChainMismatch)
+    const genesisReason = connector.nodeGenesisMismatch
+    assert.strictEqual(connector.nodeTierMismatch, null)
+
+    connector.nodeTierOk = false
+    stubNode('main', { error: { code: -8, message: 'x' } }, counts)
+    await connector.assertNodeTier()
+    assert.strictEqual(connector.nodeTierMismatch, null)
+    assert.strictEqual(connector.nodeGenesisMismatch, genesisReason)
   })
 })
 
@@ -159,6 +175,9 @@ describe('CryptoNetworks.getChainGenesisHash()', () => {
         assert.strictEqual(CryptoNetworks.getChainGenesisHash(`${coin}-${net}`), null)
       }
     }
-    assert.strictEqual(CryptoNetworks.getChainGenesisHash('nocoin-mainnet'), null)
+  })
+
+  it('throws ParamTypeError for an unknown network', () => {
+    assert.throws(() => CryptoNetworks.getChainGenesisHash('nocoin-mainnet'), ParamTypeError)
   })
 })

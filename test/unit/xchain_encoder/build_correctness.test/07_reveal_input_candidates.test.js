@@ -69,4 +69,15 @@ describe('reveal builds do not reserve funding candidates', function () {
     assert.strictEqual(calls, 0)
     assert.doesNotThrow(() => filterAndOrderUtxos(build))
   })
+
+  it('orders string-valued UTXOs numerically', function () {
+    const build = revealBuild({
+      utxos: [
+        { txid: '1'.repeat(64), vout: 0, value: '9' },
+        { txid: '2'.repeat(64), vout: 0, value: '10' }
+      ]
+    })
+    filterAndOrderUtxos(build)
+    assert.deepStrictEqual(build.utxos.map((utxo) => utxo.value), ['10', '9'])
+  })
 })

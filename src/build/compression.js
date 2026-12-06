@@ -163,6 +163,15 @@ function guardCompressible(actionString, rawDataBuffer, maxInputBytes, refuse){
 // pre-compression cap and cannot see whether a given encoder deployment has
 // compression on. Widening it is a three-repo change, not a carve-out here or
 // in validateCombinedDataLength.
+function resolveMaxRatio(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value)
+        if (Number.isFinite(parsed)) return parsed
+    }
+    return COMPRESSION_MAX_RATIO
+}
+
 /**
  * Decide, and apply, transparent compression for one create_tx payload.
  *
@@ -189,7 +198,7 @@ function guardCompressible(actionString, rawDataBuffer, maxInputBytes, refuse){
  *   out).
  */
 async function compressPayloadForAction(actionString, rawDataBuffer, options = {}){
-    const maxRatio = (options.maxRatio === undefined) ? COMPRESSION_MAX_RATIO : options.maxRatio
+    const maxRatio = resolveMaxRatio(options.maxRatio)
     const maxInputBytes = (options.maxInputBytes === undefined) ? COMPRESSION_MAX_INPUT_BYTES : options.maxInputBytes
     const explicit = (options.explicit === undefined) ? true : !!options.explicit
 

@@ -22,6 +22,50 @@ const crypto = require('crypto');
 const bitcoin = require('bitcoinjs-lib');
 const { OperationalError, ParamTypeError } = require('../build/errors')
 const { RESERVATION_TTL_MS } = require('./constants.js')
+const config = require('../common/config')
+const { DEFAULT_RESERVATION_SCOPE } = require('../server/request_resources')
+
+const DEFAULT_MAX_RESERVED_OUTPOINTS_PER_SCOPE = 5000
+const DEFAULT_MAX_RESERVATIONS = 200000
+
+function positiveInteger(raw, fallback) {
+    const value = Number(raw)
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback
+}
+
+function reservationKey(scope, outpoint) {
+    if (!scope || scope === DEFAULT_RESERVATION_SCOPE) return outpoint
+    return Buffer.from(scope).toString('base64url') + '.' + outpoint
+}
+
+function scopeFromReservationKey(key) {
+    const separator = key.indexOf('.')
+    if (separator < 0) return DEFAULT_RESERVATION_SCOPE
+    try {
+        return Buffer.from(key.slice(0, separator), 'base64url').toString()
+    } catch {
+        return DEFAULT_RESERVATION_SCOPE
+    }
+}
+
+function deleteReservationEntry(encoder, key) {
+    if (!encoder.outpointReservations.delete(key)) return false
+    const scope = scopeFromReservationKey(key)
+    const remaining = Math.max(0, (encoder.reservationCounts.get(scope) || 0) - 1)
+    if (remaining === 0) encoder.reservationCounts.delete(scope)
+    else encoder.reservationCounts.set(scope, remaining)
+    return true
+}
+
+function maxCancelOwnerExpiry(encoder, key, now) {
+    const owners = encoder.envelopeCancelClaims.get(key)
+    if (!owners) return null
+    let max = null
+    for (const expiry of owners.values()) {
+        if (expiry > now && (max === null || expiry > max)) max = expiry
+    }
+    return max
+}
 
 module.exports = {
     // Sweep the recent-build map the same way evictExpiredReservations sweeps
@@ -40,11 +84,12 @@ module.exports = {
     // identical rebuild one layer earlier (every input is still reserved), so
     // this only fires when those were bypassed or cleared; it exists so the
     // "same txid twice" failure can never present as two successes again.
-    refuseDuplicateBuild(psbt, now) {
+    refuseDuplicateBuild(psbt, now, scope = DEFAULT_RESERVATION_SCOPE) {
         this.evictExpiredRecentBuilds(now)
         const unsignedTx = bitcoin.Transaction.fromBuffer(psbt.data.globalMap.unsignedTx.toBuffer())
         const txid = unsignedTx.getId()
-        if (this.recentBuilds.has(txid)) {
+        const buildKey = reservationKey(scope, txid)
+        if (this.recentBuilds.has(buildKey)) {
             throw new OperationalError(
                 'DUPLICATE_TRANSACTION',
                 'refusing to rebuild a transaction identical to one built in the last ' +
@@ -53,39 +98,74 @@ module.exports = {
                 { txid }
             )
         }
-        this.recentBuilds.set(txid, now + RESERVATION_TTL_MS)
+        this.recentBuilds.set(buildKey, now + RESERVATION_TTL_MS)
         // Returned so the caller can put the txid (and therefore this record) on
         // the build's reservation ticket: an explicit release has to retire the
         // duplicate refusal alongside the outpoints, or a wallet that composes,
         // releases and recomposes the SAME transaction is refused for the rest of
         // the window by the guard instead of the reservation map.
-        return txid
+        return { txid, buildKey }
     },
 
     // A reserved outpoint is one an in-flight selection has claimed and not yet
     // released. Expired entries are treated as free and lazily evicted here.
-    isOutpointReserved(key, now) {
-        const expiry = this.outpointReservations.get(key)
+    isOutpointReserved(key, now, scope = DEFAULT_RESERVATION_SCOPE) {
+        const scopedKey = reservationKey(scope, key)
+        const expiry = this.outpointReservations.get(scopedKey)
         if (expiry == null) return false
         if (expiry <= now) {
-            this.outpointReservations.delete(key)
+            deleteReservationEntry(this, scopedKey)
             return false
         }
         return true
     },
 
+    reservationExpiry(key, scope = DEFAULT_RESERVATION_SCOPE) {
+        return this.outpointReservations.get(reservationKey(scope, key))
+    },
+
     // Returns the expiry it wrote, which doubles as this claim's ownership stamp
     // (see releaseCallReservations).
-    reserveOutpoint(key, now) {
+    reserveOutpoint(key, now, scope = DEFAULT_RESERVATION_SCOPE) {
+        if (!this.reservationCounts) this.reservationCounts = new Map()
+        const scopedKey = reservationKey(scope, key)
         const expiry = now + RESERVATION_TTL_MS
-        this.outpointReservations.set(key, expiry)
+        if (!this.outpointReservations.has(scopedKey)) {
+            const scopeCount = this.reservationCounts.get(scope) || 0
+            const scopeLimit = positiveInteger(
+                config.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE,
+                DEFAULT_MAX_RESERVED_OUTPOINTS_PER_SCOPE
+            )
+            if (scopeCount >= scopeLimit) {
+                throw new OperationalError(
+                    'RESERVATION_LIMIT',
+                    `This client already holds the maximum ${scopeLimit} live input reservations`,
+                    { maximum: scopeLimit }
+                )
+            }
+            const globalLimit = positiveInteger(config.ENCODER_MAX_RESERVATIONS, DEFAULT_MAX_RESERVATIONS)
+            if (this.outpointReservations.size >= globalLimit) {
+                throw new OperationalError(
+                    'RESERVATION_LIMIT',
+                    'The encoder reservation table is full; release reservations or retry shortly',
+                    { maximum: globalLimit }
+                )
+            }
+            this.reservationCounts.set(scope, scopeCount + 1)
+        }
+        this.outpointReservations.set(scopedKey, expiry)
         return expiry
     },
 
     // Reserve an outpoint AND record the claim on the calling createTransaction's
     // own ledger, so a later throw can hand it back.
     claimOutpoint(callReservations, key, now) {
-        callReservations.push({ key, expiry: this.reserveOutpoint(key, now) })
+        const scope = callReservations.scope || DEFAULT_RESERVATION_SCOPE
+        const expiry = this.reserveOutpoint(key, now, scope)
+        const claim = { key: reservationKey(scope, key), expiry }
+        if (scope !== DEFAULT_RESERVATION_SCOPE) claim.outpoint = key
+        callReservations.push(claim)
+        return claim
     },
 
     // Release the reservations a single createTransaction call took, and only
@@ -99,7 +179,7 @@ module.exports = {
     releaseCallReservations(callReservations) {
         for (const claim of callReservations) {
             if (this.outpointReservations.get(claim.key) === claim.expiry){
-                this.outpointReservations.delete(claim.key)
+                deleteReservationEntry(this, claim.key)
             }
         }
     },
@@ -109,14 +189,8 @@ module.exports = {
     // carry while the cancel path holds an outpoint, and comparing it against the
     // reservation is how the build guard tells "held only by this path" from
     // "held by a foreign createTransaction claim".
-    maxLiveCancelOwnerExpiry(key, now) {
-        const owners = this.envelopeCancelClaims.get(key)
-        if (!owners) return null
-        let max = null
-        for (const expiry of owners.values()) {
-            if (expiry > now && (max === null || expiry > max)) max = expiry
-        }
-        return max
+    maxLiveCancelOwnerExpiry(key, now, scope = DEFAULT_RESERVATION_SCOPE) {
+        return maxCancelOwnerExpiry(this, reservationKey(scope, key), now)
     },
 
     // Whether one cancel build's owner token is still live on this outpoint.
@@ -137,7 +211,7 @@ module.exports = {
         const owners = this.envelopeCancelClaims.get(key)
         if (!owners) return false
         owners.delete(ownerId)
-        const remaining = this.maxLiveCancelOwnerExpiry(key, now)
+        const remaining = maxCancelOwnerExpiry(this, key, now)
         if (remaining === null) {
             this.envelopeCancelClaims.delete(key)
             return false
@@ -184,7 +258,7 @@ module.exports = {
     // long-lived process. Called opportunistically at the start of selection.
     evictExpiredReservations(now) {
         for (const [key, expiry] of this.outpointReservations) {
-            if (expiry <= now) this.outpointReservations.delete(key)
+            if (expiry <= now) deleteReservationEntry(this, key)
         }
     },
 
@@ -224,7 +298,12 @@ module.exports = {
                 ? this.isCancelOwnerLive(claim.key, claim.cancelOwnerId, now)
                 : false
             if (ownerLive || this.outpointReservations.get(claim.key) === claim.expiry) {
-                live.push({ key: claim.key, expiry: claim.expiry, cancelOwnerId: claim.cancelOwnerId || null })
+                live.push({
+                    key: claim.key,
+                    outpoint: claim.outpoint || claim.key,
+                    expiry: claim.expiry,
+                    cancelOwnerId: claim.cancelOwnerId || null
+                })
             }
         }
         if (live.length === 0) return null
@@ -232,16 +311,18 @@ module.exports = {
         let expiry = 0
         for (const claim of live) if (claim.expiry > expiry) expiry = claim.expiry
         const txid = callReservations.buildTxid || null
+        const buildKey = callReservations.buildKey || null
         this.reservationTickets.set(id, {
             claims: live,
             expiry,
             txid,
+            buildKey,
             // The recent-build record's own ownership stamp, read back rather than
             // recomputed so a rebuild that re-registered the txid under a later
             // clock is left alone by this ticket's release.
-            txidExpiry: txid ? (this.recentBuilds.get(txid) || null) : null
+            txidExpiry: buildKey ? (this.recentBuilds.get(buildKey) || null) : null
         })
-        return { id, outpoints: live.map(c => c.key), expiresAt: expiry }
+        return { id, outpoints: live.map(c => c.outpoint), expiresAt: expiry }
     },
 
     // Explicit, ownership-stamped release of ONE build's reservations, the
@@ -287,18 +368,18 @@ module.exports = {
                 ? this.dropCancelOwner(claim.key, claim.cancelOwnerId, now)
                 : false
             if (!stillHeldByAnotherCancel && this.outpointReservations.get(claim.key) === claim.expiry) {
-                this.outpointReservations.delete(claim.key)
-                released.push(claim.key)
+                deleteReservationEntry(this, claim.key)
+                released.push(claim.outpoint)
             } else {
-                retained.push(claim.key)
+                retained.push(claim.outpoint)
             }
         }
         // Retire the duplicate-build refusal for this build too, under the same
         // stamp check. Releasing the inputs without it just moves the five-minute
         // wall: the recompose that follows a release is byte-identical by
         // construction and would be refused DUPLICATE_TRANSACTION instead.
-        if (ticket.txid && ticket.txidExpiry != null && this.recentBuilds.get(ticket.txid) === ticket.txidExpiry) {
-            this.recentBuilds.delete(ticket.txid)
+        if (ticket.buildKey && ticket.txidExpiry != null && this.recentBuilds.get(ticket.buildKey) === ticket.txidExpiry) {
+            this.recentBuilds.delete(ticket.buildKey)
         }
         return { reservationId, found: true, released, retained }
     },
@@ -311,5 +392,6 @@ module.exports = {
         this.recentBuilds.clear()
         this.envelopeCancelClaims.clear()
         this.reservationTickets.clear()
+        if (this.reservationCounts) this.reservationCounts.clear()
     },
 }

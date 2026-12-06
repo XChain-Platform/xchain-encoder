@@ -24,13 +24,35 @@
  ********************************************************************/
 
 const assert = require('assert');
-const { jsonRpcController, encoder } = require('../../../../src/api');
+const { app, jsonRpcController, encoder } = require('../../../../src/api');
 const http = require('http');
 
 function stubSync(status) {
     const orig = encoder.utxoTrackerConnector.getSyncStatus;
     encoder.utxoTrackerConnector.getSyncStatus = async () => status;
     return () => { encoder.utxoTrackerConnector.getSyncStatus = orig; };
+}
+
+function stubSyncFailure(error) {
+    const orig = encoder.utxoTrackerConnector.getSyncStatus;
+    encoder.utxoTrackerConnector.getSyncStatus = async () => { throw error; };
+    return () => { encoder.utxoTrackerConnector.getSyncStatus = orig; };
+}
+
+async function statusResponse() {
+    const server = await new Promise((resolve) => {
+        const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+        const res = await fetch(`http://127.0.0.1:${server.address().port}/status`);
+        return { code: res.status, body: await res.json() };
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+}
+
+async function statusBody() {
+    return (await statusResponse()).body;
 }
 
 describe('health(): tracker_synced is serve-readiness (create_tx parity) @regression', function () {
@@ -157,20 +179,6 @@ describe('health(): tracker_synced is serve-readiness (create_tx parity) @regres
  * /status only. The JSON-RPC health() shape is documented in docs/openrpc.json
  * and stays as it is. */
 describe('GET /status publishes the lag ceiling its readiness was gated on @regression', function () {
-    const { app, encoder } = require('../../../../src/api');
-
-    async function statusBody() {
-        const server = await new Promise((resolve) => {
-            const s = app.listen(0, '127.0.0.1', () => resolve(s));
-        });
-        try {
-            const res = await fetch(`http://127.0.0.1:${server.address().port}/status`);
-            return await res.json();
-        } finally {
-            await new Promise((resolve) => server.close(resolve));
-        }
-    }
-
     it('reports tracker_max_lag_blocks equal to the gate create_tx enforces', async function () {
         const restore = stubSync({ synced: true, lag: 0 });
         try {
@@ -195,6 +203,20 @@ describe('GET /status publishes the lag ceiling its readiness was gated on @regr
             encoder.maxUtxoTrackerLagBlocks = orig;
             restore();
         }
+    });
+
+    it('reports tracker rate limiting as an unready dependency with context', async function () {
+        const refusal = new Error('Too many requests');
+        refusal.response = { status: 429 };
+        const restore = stubSyncFailure(refusal);
+        try {
+            const { code, body } = await statusResponse();
+            assert.strictEqual(code, 503);
+            assert.strictEqual(body.status, 'unhealthy');
+            assert.strictEqual(body.tracker_reachable, false);
+            assert.strictEqual(body.tracker_synced, false);
+            assert.strictEqual(body.tracker_rate_limited, true);
+        } finally { restore(); }
     });
 
     it('leaves the documented JSON-RPC health() shape alone', async function () {

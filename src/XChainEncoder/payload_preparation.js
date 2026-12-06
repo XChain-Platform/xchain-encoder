@@ -26,6 +26,7 @@ const { OP_RETURN_SIZE, P2SH_SIZE, PW2SH_SIZE, MULTISIGN_SIZE, MAGIC_WORD, TAPRO
 const { resolveCallerHash160 } = require('./request_resolution.js')
 const { opReturnPayload, scriptHashPayload, multisignPayload, envelopePayload } = require('./payload_encodings.js')
 const { ParamTypeError } = require('../build/errors')
+const { currentReservationScope } = require('../server/request_resources')
 
 module.exports = {
     isSegwitUTXO(utxo) {
@@ -156,6 +157,7 @@ module.exports = {
     // will not broadcast; see mintReservationTicket.
     async createTransaction(...args){
         const callReservations = []
+        callReservations.scope = currentReservationScope()
         let result
         try {
             result = await this._buildTransaction(callReservations, ...args)

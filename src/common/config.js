@@ -30,6 +30,7 @@
 'use strict';
 
 const { VALIDATOR_WIRE_FORMATS, isValidatorWireAction } = require('../protocol/validator_wire_actions')
+const { isPrelaunchSeedSource } = require('./prelaunch_seed_sources')
 
 const config = {
     // codemod:env-entries
@@ -41,6 +42,7 @@ const config = {
     get SUGGESTED_FEE_MAX_PER_VBYTE() { return process.env.SUGGESTED_FEE_MAX_PER_VBYTE; },
     get MAX_CPFP_UPLIFT_SAT() { return process.env.MAX_CPFP_UPLIFT_SAT; },
     get NODE_RPC_TIMEOUT() { return process.env.NODE_RPC_TIMEOUT; },
+    get CREATE_TX_DEADLINE_MS() { return process.env.CREATE_TX_DEADLINE_MS; },
     get FEE_NO_ESTIMATE_RELAY_MULTIPLIER() { return process.env.FEE_NO_ESTIMATE_RELAY_MULTIPLIER; },
     get FEE_ESTIMATE_SANITY_CEILING() { return process.env.FEE_ESTIMATE_SANITY_CEILING; },
     // Deploy-manifest replica declaration; see src/server/single_instance_guard.js.
@@ -70,6 +72,18 @@ const config = {
     get ENCODER_TRACKER_PROBE_TTL_MS() { return process.env.ENCODER_TRACKER_PROBE_TTL_MS; },
     get ENCODER_MAX_CONCURRENT_REQUESTS() { return process.env.ENCODER_MAX_CONCURRENT_REQUESTS; },
     get ENCODER_MAX_RPC_BATCH() { return process.env.ENCODER_MAX_RPC_BATCH; },
+    get ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE() { return process.env.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE; },
+    get ENCODER_MAX_RESERVATIONS() { return process.env.ENCODER_MAX_RESERVATIONS; },
+    get ENCODER_MAX_PREV_TX_BYTES() { return process.env.ENCODER_MAX_PREV_TX_BYTES; },
+    get ENCODER_MAX_PREV_TX_BYTES_PER_BUILD() { return process.env.ENCODER_MAX_PREV_TX_BYTES_PER_BUILD; },
+    get ENCODER_MAX_INFLIGHT_PREV_TX_BYTES() { return process.env.ENCODER_MAX_INFLIGHT_PREV_TX_BYTES; },
+    get ENCODER_MAX_PREV_TX_BYTES_PER_CLIENT() { return process.env.ENCODER_MAX_PREV_TX_BYTES_PER_CLIENT; },
+    get ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES() { return process.env.ENCODER_MAX_CONCURRENT_PREV_TX_FETCHES; },
+    get ENCODER_MAX_PSBT_BYTES() { return process.env.ENCODER_MAX_PSBT_BYTES; },
+    get ENCODER_MAX_PSBT_BYTES_PER_REQUEST() { return process.env.ENCODER_MAX_PSBT_BYTES_PER_REQUEST; },
+    get ENCODER_MAX_PSBT_BYTES_PER_CLIENT() { return process.env.ENCODER_MAX_PSBT_BYTES_PER_CLIENT; },
+    get ENCODER_MAX_INFLIGHT_PSBT_BYTES() { return process.env.ENCODER_MAX_INFLIGHT_PSBT_BYTES; },
+    get ENCODER_RESPONSE_WRITE_TIMEOUT_MS() { return process.env.ENCODER_RESPONSE_WRITE_TIMEOUT_MS; },
     // Operator override of the mainnet prelaunch refusal; raw string, parsed by assertNotMainnetPrelaunch below.
     get ENCODER_MAINNET_PRELAUNCH_OVERRIDE() { return process.env.ENCODER_MAINNET_PRELAUNCH_OVERRIDE; },
 };
@@ -81,11 +95,12 @@ const OVERRIDE_TRUE = new Set(['1', 'true', 'yes', 'on'])
 // create_tx guard: a mainnet encoder refuses a build before launch (-32010 MAINNET_PRELAUNCH) unless
 // its data is a validator wire action by name and format, the set consensus admits pre-launch, or
 // ENCODER_MAINNET_PRELAUNCH_OVERRIDE is 1/true/yes/on, read live.
-function assertNotMainnetPrelaunch(encoder, params, now = Date.now) {
+function assertNotMainnetPrelaunch(encoder, params, source, coin, now = Date.now) {
     if (encoder.consensusNetwork !== 'mainnet' || Math.floor(now() / 1000) >= MAINNET_LAUNCH_TS) return
     if (OVERRIDE_TRUE.has(String(config.ENCODER_MAINNET_PRELAUNCH_OVERRIDE || '').trim().toLowerCase())) return
     const data = Buffer.isBuffer(params.data) ? params.data.toString('utf8') : params.data
     if (isValidatorWireAction(data)) return
+    if (isPrelaunchSeedSource(source, coin)) return
     const e = new Error('Mainnet is not open yet: only validator actions can be built before launch')
     e.code = -32010
     e.data = { reason: 'MAINNET_PRELAUNCH', opens_at: MAINNET_LAUNCH_TS }

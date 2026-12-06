@@ -45,6 +45,7 @@ const { getLogger } = require('../observability');
 const config = require('../common/config');
 const { breakStaleLock, withStaleBreakMutex } = require('./stale_lock_breaker')
 const { NO_HARDLINK_CODES } = require('./lock_file_protocol')
+const { describePid, selfDescription } = require('./process_identity')
 const logger = getLogger();
 
 // How many times a contender re-reads a lock whose record is not yet legible,
@@ -110,28 +111,6 @@ function looksLikeEncoder(cmd) {
     const program = argv0.split('/').pop()
     const isNode = /^node(js)?$/.test(program)
     return isNode && /(^|[\s/])api\.js(\s|$)/.test(cmd)
-}
-
-// Read a live process's command line, for deciding whether a pid found in a
-// lockfile is still the process that wrote it. Linux only (every deployed
-// encoder runs in a Linux container); anywhere else this returns null, meaning
-// "cannot tell", and the caller keeps the conservative pid-liveness behaviour.
-// /proc/<pid>/cmdline is NUL-separated with a trailing NUL.
-// @param {pid}  integer  process id to describe
-function describePid(pid) {
-    try {
-        const raw = fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8')
-        const cmd = raw.replace(/\0+$/, '').split('\0').join(' ').trim()
-        return cmd === '' ? null : cmd
-    } catch (e) {
-        return null   // not Linux, process gone, or /proc not readable
-    }
-}
-
-// This process's own command line, recorded INTO the lock so a later boot can
-// tell "the pid that wrote this" from "whatever holds that pid number now".
-function selfDescription() {
-    return describePid(process.pid) || [process.argv0].concat(process.argv.slice(1)).join(' ')
 }
 
 // Publish ownership ATOMICALLY: write the complete record to a sibling temp

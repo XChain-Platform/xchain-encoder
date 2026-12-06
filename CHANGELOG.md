@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+### Added
+- The prelaunch address list and the mainnet validator set are filled in.
+- Prelaunch builds whose first input is a seeded mainnet source are admitted.
+- DOGE mainnet recognition is armed at genesis.
+
+### Changed
+- Long tests and config functions are split under the line limit.
+- The vendored log shipper identity is repinned.
+
+### Fixed
+- A build step rejected after the deadline is handled.
+- Node tier checks recover after a mismatch.
+- Tracker readiness drops as soon as the tracker answers 429.
+- String UTXO values compare numerically.
+- Library fee rate and dust are validated.
+- Transaction status polling is sustained and stays inside the tracker request budget.
+- The compression ratio guard stays on for an unusable maximum ratio.
+
+### Security
+- Outpoint reservations are scoped per caller so one client cannot fill the global table.
+- Encoder resources are bounded and unsafe build inputs are refused.
+- Unknown genesis hash networks are rejected.
+- Log scrubbing now covers headers objects and more secret shapes.
+
 ## [0.28.0] - 2026-11-22
 
 ### Added

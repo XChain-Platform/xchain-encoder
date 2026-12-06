@@ -59,7 +59,7 @@ async function probeNodeTier(connector) {
             clearTimeout(timer)
         }
     }
-    const nodeTierMismatch = (connector && connector.nodeTierMismatch) || null
+    const nodeTierMismatch = (connector && (connector.nodeTierMismatch || connector.nodeGenesisMismatch)) || null
     const nodeTierChecked = Boolean(nodeTierMismatch) || Boolean(connector && connector.nodeTierOk === true)
     return { node_tier_mismatch: nodeTierMismatch, node_tier_checked: nodeTierChecked }
 }
@@ -76,7 +76,8 @@ function classifyTracker(encoder, status) {
         tracker_synced: freshness.syncedClaimed && refusal === null,
         tracker_lag: freshness.lag,
         tracker_halted: freshness.halted,
-        tracker_mempool_ready: freshness.mempoolReady
+        tracker_mempool_ready: freshness.mempoolReady,
+        tracker_rate_limited: false
     }
 }
 
@@ -124,7 +125,8 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // /status, so the two endpoints can never drift apart: probes the
 // UTXO tracker and returns its reachability / sync state. Fields:
 // tracker_reachable (bool), tracker_synced (bool), tracker_lag (number|null),
-// tracker_halted (bool), tracker_mempool_ready (bool), maintenance (object|null).
+// tracker_halted (bool), tracker_mempool_ready (bool),
+// tracker_rate_limited (bool, context only), maintenance (object|null).
 //
 // maintenance is the operator's DECLARED scheduled-outage window (see
 // src/server/maintenance_window.js), carried alongside the readiness fields and never
@@ -151,10 +153,10 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // the same board-versus-encoder divergence the probe exists to prevent.
 //
 // node_tier_mismatch / node_tier_checked: the probe runs the same coin-node tier
-// check the money methods refuse a wrong-network node with, instead of reading a
-// flag only an earlier money call could have set. Only a confirmed mismatch is
-// unready; an unchecked tier (node unreachable, or slower than the deadline above)
-// stays fail-open exactly as the money methods are, and reads node_tier_checked:false.
+// and genesis checks the money methods use. It publishes either independently
+// latched mismatch reason. An unchecked tier (node unreachable, or slower than
+// the deadline above) stays fail-open exactly as the money methods are, and reads
+// node_tier_checked:false.
 //
 // readMaintenanceWindow is passed in by the caller, which binds it when its own
 // module loads, so a test that stubs it around that load still reaches the stub.
@@ -165,9 +167,10 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // healthcheck and create_tx reads share that bucket, so an uncached probe per
 // request let probe traffic burn the budget and make a healthy encoder unready.
 // A failure is cached for the same window, so a rate-limited tracker is asked
-// once per window rather than once per probe. `now` and `log` are injectable
-// for tests; a failed read is logged where it settles, so probes sharing it add
-// no lines of their own.
+// once per window rather than once per probe. A failed read, including a 429,
+// remains unreachable; tracker_rate_limited only identifies that failure.
+// `now` and `log` are injectable for tests; a failed read is logged where it
+// settles, so probes sharing it add no lines of their own.
 function createServeReadiness({ encoder, readMaintenanceWindow, now = Date.now, trackerTtlMs = trackerProbeTtlMs(), log = (line) => getLogger().warn(line) }) {
 let trackerRead = null // { at, promise }
 const failureLog = createTrackerFailureLog({ log, now })
@@ -177,8 +180,14 @@ function readTrackerStatus() {
     const promise = Promise.resolve()
         .then(() => encoder.utxoTrackerConnector.getSyncStatus())
         .then(
-            status => { failureLog.success(); return { ok: true, status } },
-            error => { failureLog.failure(error); return { ok: false, error } }
+            status => {
+                failureLog.success()
+                return { ok: true, status }
+            },
+            error => {
+                failureLog.failure(error)
+                return { ok: false, error, rateLimited: error?.response?.status === 429 }
+            }
         )
     trackerRead = { at: t, promise }
     return promise
@@ -192,10 +201,11 @@ async function getServeReadiness() {
     // explains a tracker that is deliberately down, so it must survive the
     // catch below rather than depend on the probe it annotates.
     const maintenance = await readMaintenanceWindow()
-    let tracker = { tracker_reachable: false, tracker_synced: false, tracker_lag: null, tracker_halted: false, tracker_mempool_ready: false }
+    let tracker = { tracker_reachable: false, tracker_synced: false, tracker_lag: null, tracker_halted: false, tracker_mempool_ready: false, tracker_rate_limited: false }
     const read = await readTrackerStatus()
     // An unreachable tracker leaves the fields at their defaults.
     if (read.ok) tracker = classifyTracker(encoder, read.status)
+    else tracker.tracker_rate_limited = read.rateLimited
     const { node_tier_mismatch, node_tier_checked } = await nodeTier
     return { ...tracker, node_tier_mismatch, node_tier_checked, maintenance }
 }

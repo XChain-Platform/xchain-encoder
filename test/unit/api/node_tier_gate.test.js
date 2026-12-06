@@ -110,7 +110,7 @@ describe('JSON-RPC node tier gate', () => {
     const controller = createJsonRpcController({ encoder, NETWORK })
     try {
       await assert.rejects(controller.create_tx(sendParams()), (err) => {
-        assert.strictEqual(err.data.reason, 'MAINNET_PRELAUNCH')
+        assert.strictEqual(err.data.reason, 'NODE_CHAIN_MISMATCH')
         return true
       })
     } finally { Date.now = realNow }

@@ -45,7 +45,7 @@ describe('assertNodeTier mismatch state', function () {
 })
 
 // Connector fields the tier check reads or caches; each test starts from none of them set.
-const TIER_FIELDS = ['nodeTierOk', 'nodeTierMismatch', 'nodeTierWarned', '_chainNameCache', 'consensusNetwork', 'chainName',
+const TIER_FIELDS = ['nodeTierOk', 'nodeTierMismatch', 'nodeGenesisMismatch', 'nodeTierWarned', '_chainNameCache', 'consensusNetwork', 'chainName',
   'nodeGenesisOk', 'nodeGenesisWarned', 'chainGenesisHash', 'getBlockHash']
 const MAINNET_MISMATCH_REASON = 'node reports chain="main" (mainnet) but this encoder is configured for testnet'
 
@@ -91,6 +91,7 @@ describe('GET /status node-tier readiness', function () {
 
   it('returns 503 and publishes a recorded node-tier mismatch reason', async function () {
     encoder.connector.nodeTierMismatch = MAINNET_MISMATCH_REASON
+    encoder.connector.chainName = async () => { throw new Error('connect ECONNREFUSED') }
 
     const response = await statusResponse()
 
@@ -150,6 +151,8 @@ describe('GET /status node-tier readiness after a genesis mismatch clears', func
     const refused = await statusResponse()
     assert.strictEqual(refused.code, 503)
     assert.ok(refused.body.node_tier_mismatch, 'the wrong genesis must read as a mismatch first')
+    assert.strictEqual(encoder.connector.nodeTierMismatch, null)
+    assert.ok(encoder.connector.nodeGenesisMismatch)
 
     encoder.connector.getBlockHash = async () => 'a'.repeat(64)
     const recovered = await statusResponse()
@@ -158,6 +161,7 @@ describe('GET /status node-tier readiness after a genesis mismatch clears', func
     assert.strictEqual(recovered.body.status, 'healthy')
     assert.strictEqual(recovered.body.node_tier_mismatch, null)
     assert.strictEqual(recovered.body.node_tier_checked, true)
+    assert.strictEqual(encoder.connector.nodeGenesisMismatch, null)
     assert.strictEqual((await jsonRpcController.health()).node_tier_mismatch, null)
   })
 })

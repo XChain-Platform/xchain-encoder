@@ -19,7 +19,7 @@
  ********************************************************************/
 
 const bitcoin = require('bitcoinjs-lib');
-const { MAX_COMPILED_ACTION_DATA_LENGTH, ENVELOPE_MAX_PAYLOAD, validateDataParam, validateActionPushDecodability, unknownActionName, parseSatoshiAmount, assertPaymentOverDust } = require('../../common/validator')
+const { MAX_COMPILED_ACTION_DATA_LENGTH, ENVELOPE_MAX_PAYLOAD, validateDataParam, validateActionPushDecodability, unknownActionName, parseSatoshiAmount, assertPaymentOverDust, validateFeePerKb, validateDust } = require('../../common/validator')
 const { compressPayloadForAction } = require('../../build/compression')
 const { Encoding } = require('../constants.js')
 const { ensureEccLib } = require('../script_amount_helpers.js')
@@ -30,6 +30,8 @@ const { ParamTypeError, ParamRangeError } = require('../../build/errors')
 // read, and the fee-quote output injected ahead of every other output.
 function checkPayloadInput(build){
     const { data, rawData } = build
+    build.feePerKb = validateFeePerKb(build.feePerKb)
+    build.dust = validateDust(build.dust)
     // Re-check what the wire encodings can actually carry, for direct library
     // callers. api.js runs validateAll before createTransaction, but
     // createTransaction is a supported library entry point of its own and

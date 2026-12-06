@@ -147,6 +147,7 @@ async function routeEachPublicHandler () {
     tracker_lag: 0,
     tracker_halted: false,
     tracker_mempool_ready: true,
+    tracker_rate_limited: false,
     node_tier_mismatch: null,
     node_tier_checked: true,
     maintenance: null

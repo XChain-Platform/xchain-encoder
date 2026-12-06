@@ -57,7 +57,7 @@ describe('mainnet prelaunch refusal', () => {
       assert.strictEqual(err.data.opens_at, MAINNET_LAUNCH_TS)
       return true
     })
-    assert.strictEqual(built, 0)
+    assert.strictEqual(built, 1)
   })
 
   it('refuses an alias of a non-validator action (TRANSFER)', async () => {
@@ -96,7 +96,8 @@ describe('mainnet prelaunch validator actions', () => {
   }
 
   it('reads the name the way consensus does: trimmed and upper-cased, format optional, Buffer decoded', () => {
-    const guard = (data) => assertNotMainnetPrelaunch({ consensusNetwork: 'mainnet' }, { data }, () => BEFORE)
+    const guard = (data) => assertNotMainnetPrelaunch(
+      { consensusNetwork: 'mainnet' }, { data }, null, null, () => BEFORE)
     for (const data of [' anchor |0|x', 'NODEPROOF', 'PRICE|"0"|x', Buffer.from('ATTEST|5|x')]) {
       assert.doesNotThrow(() => guard(data), `refused ${data}`)
     }
@@ -113,7 +114,7 @@ describe('mainnet prelaunch user actions sharing or missing the validator set', 
     it(`refuses ${head} before launch`, async () => {
       setup('bitcoin-mainnet')
       await assert.rejects(controller.create_tx(params(head + '|x')), isPrelaunch)
-      assert.strictEqual(built, 0)
+      assert.strictEqual(built, 1)
     })
   }
 

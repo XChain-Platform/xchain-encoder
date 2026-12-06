@@ -49,6 +49,7 @@ const { bindObfuscationKey } = require('./XChainEncoder/build_transaction/first_
 const { prepareDataChunks, priceRevealCustomOutputs, initEmissionState, emitDataOutputs, emitCustomOutputs } = require('./XChainEncoder/build_transaction/data_outputs.js')
 const { initSelection, selectFundingInputs } = require('./XChainEncoder/build_transaction/input_selection.js')
 const { refuseExcessiveFee, refuseInsufficientRelayFee, upliftForAncestors, floorEstimatedFee, prefundRevealPackage, computeChange } = require('./XChainEncoder/build_transaction/fee_settlement.js')
+const { refuseExcessiveActualFee } = require('./XChainEncoder/build_transaction/actual_fee_guard.js')
 const { emitChangeAndPad, sweepP2shReveal, buildEnvelopeReveal } = require('./XChainEncoder/build_transaction/reveal_outputs.js')
 const { refuseUnderStrippedFloor } = require('./XChainEncoder/build_transaction/stripped_floor.js')
 const { finishBuild } = require('./XChainEncoder/build_transaction/build_result.js')
@@ -68,6 +69,33 @@ const { finishBuild } = require('./XChainEncoder/build_transaction/build_result.
 // trail the tip by a block or two under normal polling cadence, so 2 absorbs
 // that without false-positiving on routine operation.
 const DEFAULT_MAX_UTXO_TRACKER_LAG_BLOCKS = 2
+const DEFAULT_CREATE_TX_DEADLINE_MS = 150000
+
+function buildDeadlineError(deadlineMs, build){
+    const claimedInputCount = build.callReservations.length
+    return new OperationalError(
+        'BUILD_DEADLINE_EXCEEDED',
+        `transaction build exceeded its ${deadlineMs} ms deadline after claiming ${claimedInputCount} input(s)`,
+        { deadlineMs, claimedInputCount }
+    )
+}
+
+async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
+    const pending = Promise.resolve(value)
+    // Attach before the early deadline check so a started step cannot reject unhandled.
+    pending.catch(() => {})
+    const remainingMs = deadlineAt - Date.now()
+    if (remainingMs <= 0) throw buildDeadlineError(deadlineMs, build)
+    let timer
+    const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(buildDeadlineError(deadlineMs, build)), remainingMs)
+    })
+    try {
+        return await Promise.race([pending, deadline])
+    } finally {
+        clearTimeout(timer)
+    }
+}
 
 // The per-instance double-spend bookkeeping a build consults: outpoint
 // reservations, recent builds, envelope-cancel owners and reservation tickets.
@@ -82,6 +110,7 @@ function initReservationMaps(){
     // MINTs on BTC testnet4 built the same transaction twice.
     // See RESERVATION_TTL_MS.
     this.outpointReservations = new Map()
+    this.reservationCounts = new Map()
     // unsigned txid -> expiry epoch ms of every transaction this process built
     // within RESERVATION_TTL_MS. Second line of defense behind the outpoint
     // map: a byte-identical rebuild hashes to the same txid, and returning it
@@ -107,11 +136,18 @@ function initReservationMaps(){
     this.reservationTickets = new Map()
 }
 
+function initBuildState(createTxDeadlineMs){
+    const requestedDeadline = Number(createTxDeadlineMs)
+    this.createTxDeadlineMs = Number.isFinite(requestedDeadline) && requestedDeadline > 0
+        ? requestedDeadline : DEFAULT_CREATE_TX_DEADLINE_MS
+    initReservationMaps.call(this)
+}
+
 
 
 
 class XChainEncoder {
-    constructor(network, nodeUrl, nodePort, nodeUser, nodePassword, utxoTrackerUrl, utxoTrackerPort, maxFeeRateKb=null, maxFeeRateMultiplier=DEFAULT_MAX_FEE_RATE_MULTIPLIER, maxUtxoTrackerLagBlocks=DEFAULT_MAX_UTXO_TRACKER_LAG_BLOCKS, dustAmount=null, trackerProfile=null) {
+    constructor(network, nodeUrl, nodePort, nodeUser, nodePassword, utxoTrackerUrl, utxoTrackerPort, maxFeeRateKb=null, maxFeeRateMultiplier=DEFAULT_MAX_FEE_RATE_MULTIPLIER, maxUtxoTrackerLagBlocks=DEFAULT_MAX_UTXO_TRACKER_LAG_BLOCKS, dustAmount=null, trackerProfile=null, createTxDeadlineMs=DEFAULT_CREATE_TX_DEADLINE_MS) {
       this.network = CryptoNetworks.getBitcoinJsNetwork(network)
       // The raw "<coin>-<net>" key. getBitcoinJsNetwork returns only the
       // bitcoinjs params, which carry no chain identity, and the envelope
@@ -169,7 +205,7 @@ class XChainEncoder {
       this.trackerProfile = resolveTrackerProfile(trackerProfile)
       assertRemoteTrackerConfigured(this.trackerProfile, utxoTrackerUrl, utxoTrackerPort)
       this.utxoTrackerConnector = new UtxoTracker(utxoTrackerUrl, utxoTrackerPort, this.trackerProfile, this.maxUtxoTrackerLagBlocks)
-      initReservationMaps.call(this)
+      initBuildState.call(this, createTxDeadlineMs)
     }
 
 
@@ -183,6 +219,7 @@ class XChainEncoder {
         const build = { callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
             encoding, change, p2shHash, p2shHex, compressedPubKey,
             unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options }
+        const deadlineAt = Date.now() + this.createTxDeadlineMs
         // The steps are generators that yield each node, tracker or payload
         // promise to this loop, so the build suspends only where it waits on a
         // value, once per wait, and runs without a break in between. That is
@@ -198,8 +235,12 @@ class XChainEncoder {
         while (!next.done){
             let settled
             try {
-                settled = await next.value
+                settled = await awaitBuildStep(next.value, deadlineAt, this.createTxDeadlineMs, build)
             } catch (err) {
+                if (err && err.xchainCode === 'BUILD_DEADLINE_EXCEEDED') {
+                    steps.return()
+                    throw err
+                }
                 next = steps.throw(err)
                 continue
             }
@@ -244,6 +285,7 @@ function* buildSteps(build){
     computeChange.call(this, build)
     emitChangeAndPad.call(this, build)
     refuseUnderStrippedFloor.call(this, build)
+    refuseExcessiveActualFee.call(this, build)
     yield* sweepP2shReveal.call(this, build)
     buildEnvelopeReveal.call(this, build)
     return finishBuild.call(this, build)
@@ -269,5 +311,6 @@ XChainEncoder.DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE = DEFAULT_SUGGESTED_FEE_MAX_PE
 XChainEncoder.packageFeeUpliftSatoshis = packageFeeUpliftSatoshis
 XChainEncoder.maxCpfpUpliftSat = maxCpfpUpliftSat
 XChainEncoder.DEFAULT_MAX_CPFP_UPLIFT_SAT = DEFAULT_MAX_CPFP_UPLIFT_SAT
+XChainEncoder.DEFAULT_CREATE_TX_DEADLINE_MS = DEFAULT_CREATE_TX_DEADLINE_MS
 
 module.exports = XChainEncoder

@@ -29,6 +29,7 @@ const { logger, SATOSHI_UNIT, RESERVATION_TTL_MS, Encoding } = require('./consta
 const { ensureEccLib } = require('./script_amount_helpers.js')
 const { assertAddressOnNetwork } = require('./request_resolution.js')
 const { capCallerFeeRate, clampLimitLabel, feeForVsize, resolveSuggestedFeePerByte } = require('./fee_policy.js')
+const { currentReservationScope } = require('../server/request_resources')
 
 // Encoders that already logged a suggested-ceiling clamp on the cancel path, so a
 // quiet test chain logs it once per process rather than once per cancel.
@@ -94,8 +95,9 @@ function claimCommitOutpoint(callReservations, commitTxid, commitVout){
     // Reserved AND not held by this path: the reservation is worth the highest
     // live cancel-owner expiry whenever a cancel build holds it, so any other
     // value means a foreign createTransaction claim owns the outpoint.
-    if (this.isOutpointReserved(outpointKey, nowClaim) &&
-        this.maxLiveCancelOwnerExpiry(outpointKey, nowClaim) !== this.outpointReservations.get(outpointKey)){
+    const scope = callReservations.scope
+    if (this.isOutpointReserved(outpointKey, nowClaim, scope) &&
+        this.maxLiveCancelOwnerExpiry(outpointKey, nowClaim, scope) !== this.reservationExpiry(outpointKey, scope)){
         throw new OperationalError(
             'ENVELOPE_CANCEL_OUTPOINT_RESERVED',
             `commit outpoint ${outpointKey} is reserved by a transaction built in the last ` +
@@ -114,14 +116,14 @@ function claimCommitOutpoint(callReservations, commitTxid, commitVout){
     // stamp, so an overlapping build's failure releases only what it took. A
     // single stamp, overwritten and then deleted, hands the commit outpoint back
     // to createTransaction while the first build's unsigned cancel still spends it.
-    this.claimOutpoint(callReservations, outpointKey, nowClaim)
-    const cancelClaim = callReservations[callReservations.length - 1]
+    const cancelClaim = this.claimOutpoint(callReservations, outpointKey, nowClaim)
+    if (!cancelClaim) return
     const cancelOwnerId = crypto.randomBytes(16).toString('hex')
     cancelClaim.cancelOwnerId = cancelOwnerId
-    let cancelOwners = this.envelopeCancelClaims.get(outpointKey)
+    let cancelOwners = this.envelopeCancelClaims.get(cancelClaim.key)
     if (!cancelOwners) {
         cancelOwners = new Map()
-        this.envelopeCancelClaims.set(outpointKey, cancelOwners)
+        this.envelopeCancelClaims.set(cancelClaim.key, cancelOwners)
     }
     cancelOwners.set(cancelOwnerId, cancelClaim.expiry)
 }
@@ -247,6 +249,7 @@ module.exports = {
         // Refuse an unknown or misspelled param as -32602 before any claim or fee RPC (create_tx's rule)
         validateEnvelopeCancelParamKeys(params)
         const callReservations = []
+        callReservations.scope = currentReservationScope()
         let result
         try {
             result = await this.buildEnvelopeCancelTransaction(callReservations, params)
