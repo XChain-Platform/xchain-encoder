@@ -209,7 +209,7 @@ class XChainEncoder {
     }
 
 
-    async _buildTransaction(callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
+    async _buildTransaction(deadlineAt, callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
       encoding, change, p2shHash=null, p2shHex=null, compressedPubKey=null,
       unconfirmed=true, feePerKb=null, dust=null, feeQuote=null, attachPrevTx=false, compress=null,
       options=null){
@@ -219,7 +219,6 @@ class XChainEncoder {
         const build = { callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
             encoding, change, p2shHash, p2shHex, compressedPubKey,
             unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options }
-        const deadlineAt = Date.now() + this.createTxDeadlineMs
         // The steps are generators that yield each node, tracker or payload
         // promise to this loop, so the build suspends only where it waits on a
         // value, once per wait, and runs without a break in between. That is

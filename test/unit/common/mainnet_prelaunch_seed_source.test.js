@@ -28,7 +28,7 @@ function spendingPsbt (source, network) {
 
 function setup (networkName, source) {
   const encoder = makeEncoder(networkName)
-  encoder.createTransaction = async () => ({ psbt: spendingPsbt(source, encoder.network) })
+  encoder.createTransactionBy = async () => ({ psbt: spendingPsbt(source, encoder.network) })
   const controller = createJsonRpcController({ encoder, NETWORK: networkName })
   return { encoder, controller }
 }

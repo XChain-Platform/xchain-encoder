@@ -35,6 +35,7 @@ const config = require('../common/config')
 const logger = getLogger();
 const { psbtToBoundedHex } = require('./psbt_response')
 const { withBuildResources } = require('../server/request_resources')
+const { awaitTierByDeadline } = require('./tier_deadline')
 
 // Each builder closes one group of methods over the encoder (and, for fees,
 // the network name); the factory composes the groups into one controller. The
@@ -160,12 +161,14 @@ return {
             throw toRpcError(err)
         }
 
-        await assertNodeTierOrRpcError(encoder)
+        const deadlineAt = Date.now() + encoder.createTxDeadlineMs
+        try { await awaitTierByDeadline(encoder.connector.assertNodeTier(), deadlineAt,
+            encoder.createTxDeadlineMs) } catch (err) { throw toRpcError(err) }
         let psbt
         try {
             // Previous-transaction copies stay charged until the PSBT holding them is serialized.
             await withBuildResources(async () => {
-                psbt = await encoder.createTransaction(
+                psbt = await encoder.createTransactionBy(deadlineAt,
                     params.utxos, params.pubkey, params.customOutputs,
                     params.data, params.rawData, params.fee, params.rbf,
                     params.encoding, params.change, params.p2shHash, params.p2shHex,

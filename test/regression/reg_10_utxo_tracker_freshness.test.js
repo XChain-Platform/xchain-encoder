@@ -345,7 +345,7 @@ describe('M-11 (encoder half): utxo-tracker freshness gate', () => {
 
     it('forwards the stale-tracker error with a machine-readable reason and lag details', async () => {
       const encoder = makeEncoder('bitcoin-regtest')
-      encoder.createTransaction = async () => {
+      encoder.createTransactionBy = async () => {
         throw new OperationalError('UTXO_TRACKER_STALE',
           'utxo-tracker view is stale (lag 10 blocks, exceeds 2-block threshold); refusing to select utxos from it',
           { lag: 10, tracker_height: 90, node_height: 100 })
