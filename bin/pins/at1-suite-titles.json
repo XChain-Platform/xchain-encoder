@@ -1,23 +1,26 @@
 {
   "titleSets": {
+    "0020e16cf1da5482": [
+      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping fee=null flows through as null (auto-fee mode)",
+      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping feePerKb bypasses RPC call",
+      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping utxos passed as array are forwarded correctly",
+      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping valid params flow through without error",
+      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) data > 65536 bytes produces RangeError",
+      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) invalid encoding value produces TypeError",
+      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) negative fee produces RangeError",
+      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) null params produces TypeError",
+      "REG-08: API Contract Regression REG-08.3: Encoder errors (code -32603 pattern) no UTXOs error is a plain Error",
+      "REG-08: API Contract Regression REG-08.4: PSBT serialization encoding is one of the four valid encoding strings",
+      "REG-08: API Contract Regression REG-08.4: PSBT serialization psbt hex can be parsed back by Psbt.fromHex()",
+      "REG-08: API Contract Regression REG-08.4: PSBT serialization result.psbt hex is non-empty and valid hex",
+      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal returns a complete in-cap result unchanged",
+      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal surfaces an oversized set as -32010 and never as an empty result",
+      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal wires application configuration into the public tracker connector",
+      "REG-08: get_utxos application configuration wires the public application environment into its existing connector"
+    ],
     "01301310489a6d18": [
       "XChainEncoder.createTransaction() unconfirmed filtering excludes mempool UTXOs when unconfirmed=false",
       "XChainEncoder.createTransaction() unconfirmed filtering keeps mempool UTXOs when unconfirmed=true"
-    ],
-    "037b30c6fe450c09": [
-      "BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded mismatch clears a recorded genesis mismatch once the node answers the pinned hash",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded mismatch keeps a recorded genesis mismatch when the next hash is only unreadable",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded mismatch keeps tier and genesis mismatch state independent",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin never asks for the hash when the tier already refused the node",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin passes a matching hash in any case and caches the pass",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin refuses a node on the same tier with a different block-0 hash, every call",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin sends no getblockhash while the pin is \"\"",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin sends no getblockhash while the pin is null",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer lets a malformed result through, warning once and retrying on the next call",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer lets an error body through, warning once and retrying on the next call",
-      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer still checks the hash when the tier cannot be read",
-      "CryptoNetworks.getChainGenesisHash() returns null for every supported network while the registry pins none, and for an unknown key",
-      "CryptoNetworks.getChainGenesisHash() throws ParamTypeError for an unknown network"
     ],
     "03e0966ef3abab8e": [
       "NODE_RPC_TIMEOUT parsing RPC_TIMEOUT defaults to 30000 when NODE_RPC_TIMEOUT is unset",
@@ -66,16 +69,6 @@
       "packageFeeUpliftSatoshis() @regression @tier1 returns 0 when the package already clears the target",
       "packageFeeUpliftSatoshis() @regression @tier1 subtracts what the transaction already pays",
       "packageFeeUpliftSatoshis() @regression @tier1 takes the ancestor fee in base units when one is given, ahead of the coin-unit figure"
-    ],
-    "052b5820aeec09d8": [
-      "observability log shipper credential scrub rework closes credential shapes the baseline grammar ships",
-      "observability log shipper credential scrub rework keeps the baseline output for key values that end at a comma or brace",
-      "observability log shipper credential scrub rework leaves posture warnings, auth gate notes and prose readable",
-      "observability log shipper credential scrub rework matches the baseline inline pass exactly on seeded random text",
-      "observability log shipper credential scrub rework pins the baseline key grammar the scrubber builds on",
-      "observability log shipper credential scrub rework redacts every key name and value form the baseline grammar redacts",
-      "observability log shipper credential scrub rework scrubs adversarial 64 KiB strings in linear time on the message and field paths",
-      "observability log shipper credential scrub rework scrubs credential text carried in string fields"
     ],
     "06a3215a6e86ed2d": [
       "Category H: Error Handling at Integration Boundaries Custom dust parameter fee floor still uses network dustAmount, not custom dust",
@@ -401,6 +394,24 @@
       "XChainEncoder.createTransaction() payload guards (library boundary) warns a library caller whose data leads with an unknown ACTION name",
       "XChainEncoder.createTransaction() payload guards (library boundary) warns when an unknown ACTION name arrives as a Buffer"
     ],
+    "2087b0a303d4072f": [
+      "BlockchainConnector.getTransactionHex() includes the txid in the \"not found\" error message",
+      "BlockchainConnector.getTransactionHex() node RPC error detail keeps the code and message of an HTTP 500 -28 answer",
+      "BlockchainConnector.getTransactionHex() node RPC error detail keeps the code and message of an HTTP 500 -8 answer",
+      "BlockchainConnector.getTransactionHex() node RPC error detail still gives the txindex hint for an HTTP 500 -5 answer",
+      "BlockchainConnector.getTransactionHex() requests the verbose form even when a caller passes a second argument",
+      "BlockchainConnector.getTransactionHex() rethrows transport errors directly",
+      "BlockchainConnector.getTransactionHex() returns the hex string on success",
+      "BlockchainConnector.getTransactionHex() sends auth credentials",
+      "BlockchainConnector.getTransactionHex() sends getrawtransaction with correct txid and verbose=true",
+      "BlockchainConnector.getTransactionHex() throws \"not found\" message when error.code is -5",
+      "BlockchainConnector.getTransactionHex() throws generic error when result is missing and error is not -5",
+      "BlockchainConnector.getTransactionHex() unknown txid keeps the code and message of an HTTP 200 error body",
+      "BlockchainConnector.getTransactionHex() unknown txid logs the node reason rather than a bare status code",
+      "BlockchainConnector.getTransactionHex() unknown txid rejects an HTTP 200 -5 answer as an operational PREV_TX_NOT_FOUND error",
+      "BlockchainConnector.getTransactionHex() unknown txid rejects an HTTP 500 -5 answer as an operational PREV_TX_NOT_FOUND error",
+      "BlockchainConnector.getTransactionHex() unknown txid rethrows a bodiless transport failure as the original error object"
+    ],
     "2089fa0000e3be71": [
       "Encoder input validator validateCompressedPubKey null passes; enforces the 02/03 + 64-hex shape",
       "Encoder input validator validateCompressedPubKey refuses a well-shaped key whose x is not on the curve, for both prefixes"
@@ -463,6 +474,20 @@
       "XChainEncoder.createTransaction() attachPrevTx attaches the full previous transaction when asked",
       "XChainEncoder.createTransaction() attachPrevTx leaves segwit inputs witnessUtxo-only by default",
       "XChainEncoder.createTransaction() attachPrevTx still attaches nothing when the input is legacy anyway"
+    ],
+    "2442df610ebb6911": [
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins BTC.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins DOGE.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins LTC.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins consensus_pin.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins index.js is byte-identical to the canonical xchain-hub copy",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/regtest vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/testnet vendored pin matches the vendored consensusHash",
+      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files verifyConsensusPin passes for every network on the vendored bundle"
     ],
     "24f60ff99784191b": [
       "serve readiness logs a refused tracker read folds a sustained outage into one count line per minute, then logs the recovery",
@@ -588,11 +613,6 @@
       "XChainEncoder TAPROOT envelope prepareData grammar (\u00a73.2) requires compressedPubKey and validates its shape",
       "XChainEncoder TAPROOT envelope prepareData grammar (\u00a73.2) splits the payload into 520-byte pushes, in order"
     ],
-    "35baed879bc88d44": [
-      "XChainEncoder.createTransaction() library fee and dust validation builds with finite feePerKb and dust values",
-      "XChainEncoder.createTransaction() library fee and dust validation rejects a NaN dust",
-      "XChainEncoder.createTransaction() library fee and dust validation rejects a NaN feePerKb"
-    ],
     "360eb4295df65345": [
       "chain identity genesis helpers accepts an agreeing hash regardless of case",
       "chain identity genesis helpers catches a same-tier cross-coin pairing",
@@ -659,12 +679,6 @@
       "REG-07: Action Pipeline Regression REG-07.8: data + rawData dual field both data and rawData present in decompiled output",
       "REG-07: Action Pipeline Regression REG-07.9: Special characters in payload TICK name with special chars preserved",
       "REG-07: Action Pipeline Regression REG-07.9: Special characters in payload TICK_ID caret prefix preserved"
-    ],
-    "3a57ad8fe4b594e1": [
-      "PSBT response byte budget across requests caps PSBT bytes held by overlapping responses",
-      "PSBT response byte budget caps cumulative PSBT bytes across one request",
-      "PSBT response byte budget refuses an oversized serialized PSBT before allocating its hex response",
-      "create_tx previous-transaction lease create_tx charges previous-transaction copies to its build until serialization"
     ],
     "3abecfac92095e01": [
       "encoder crash handlers a broken logger cannot swallow the exit",
@@ -933,24 +947,6 @@
     "55106b3a8b9dd7c7": [
       "chain identity map parity with xchain-decoder matches every decoder chain key and network value"
     ],
-    "568ff5e129834000": [
-      "BlockchainConnector.assertNodeTier() chain matching passes a mainnet encoder on a node reporting chain \"main\"",
-      "BlockchainConnector.assertNodeTier() chain matching passes a regtest encoder on a node reporting chain \"regtest\"",
-      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"test\"",
-      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"testnet3\"",
-      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"testnet4\"",
-      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"regtest\" with NODE_CHAIN_MISMATCH",
-      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"signet\" with NODE_CHAIN_MISMATCH",
-      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"test\" with NODE_CHAIN_MISMATCH",
-      "BlockchainConnector.assertNodeTier() chain matching refuses a regtest encoder on a node reporting chain \"testnet4\" with NODE_CHAIN_MISMATCH",
-      "BlockchainConnector.assertNodeTier() chain matching refuses a testnet encoder on a node reporting chain \"main\" with NODE_CHAIN_MISMATCH",
-      "BlockchainConnector.assertNodeTier() pass-through and caching costs no further RPC once a matching node has passed",
-      "BlockchainConnector.assertNodeTier() pass-through and caching lets a response with no chain field through, warning once across calls",
-      "BlockchainConnector.assertNodeTier() pass-through and caching lets a transport error through",
-      "BlockchainConnector.assertNodeTier() pass-through and caching lets an unrecognized chain string through",
-      "BlockchainConnector.assertNodeTier() pass-through and caching rechecks a mismatched cached chain and clears only the tier reason on a pass",
-      "BlockchainConnector.assertNodeTier() pass-through and caching skips the check when no consensus network was given"
-    ],
     "56b53ed53845ff32": [
       "Chaos Category E: Resource Exhaustion E-1: Large P2WSH encoding (memory stress) 8189-byte payload (compiled 8192, at limit) with P2WSH completes in <5s",
       "Chaos Category E: Resource Exhaustion E-1: Large P2WSH encoding (memory stress) 8193-byte payload exceeds limit \u2192 RangeError",
@@ -985,26 +981,6 @@
       "XChainEncoder.estimateSpendingP2wshTx() uses a 1-byte compactSize prefix for a witness script < 76 bytes",
       "XChainEncoder.estimateSpendingP2wshTx() uses a 1-byte compactSize prefix for a witness script in 76..252",
       "XChainEncoder.estimateSpendingP2wshTx() uses a 3-byte compactSize prefix for a witness script >= 253 bytes"
-    ],
-    "5a73895fe802e9f7": [
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins BTC.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins DOGE.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins LTC.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins consensus_pin.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression byte-identity to canonical xchain-hub/src/coins index.js is byte-identical to the canonical xchain-hub copy",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/mainnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files BTC/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/mainnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files DOGE/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/mainnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/regtest vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files LTC/testnet vendored pin matches the vendored consensusHash",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files mainnet pins cover every shipped coin",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files regtest pins cover every shipped coin",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files testnet pins cover every shipped coin",
-      "coin-registry conformance (vendored copy) @regression pin == consensusHash over the vendored files verifyConsensusPin passes for every network on the vendored bundle"
     ],
     "5ad7a5c09e3d72bb": [
       "REG-04: Validator Functions REG-04.8: validateUtxoEntry() preserves existing confirmations",
@@ -1054,30 +1030,6 @@
       "Security: global in-flight concurrency cap refuses the (cap+1)th concurrent request with 429, though every request has a distinct IP",
       "Security: global in-flight concurrency cap still answers the /status readiness probe while the main gate sheds"
     ],
-    "5cba7a9b887beb0e": [
-      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a legacy bare-pid lock whose holder is npm's shell wrapper",
-      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a legacy bare-pid lock whose holder is the npm parent",
-      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a lock whose live pid has been REUSED by another process",
-      "singleInstanceGuard acquireInstanceLock breaks a legacy bare-pid lock whose holder is unrelated",
-      "singleInstanceGuard acquireInstanceLock breaks a lock with garbage contents",
-      "singleInstanceGuard acquireInstanceLock breaks a stale lock held by a dead pid",
-      "singleInstanceGuard acquireInstanceLock honors ENCODER_INSTANCE_LOCK_FILE from env when no path arg given",
-      "singleInstanceGuard acquireInstanceLock leaves no .tmp file behind after an acquire/release cycle",
-      "singleInstanceGuard acquireInstanceLock names the in-process stores in the lock-conflict refusal",
-      "singleInstanceGuard acquireInstanceLock never leaves a half-written record observable at the lock path",
-      "singleInstanceGuard acquireInstanceLock off Linux, refuses on the same lock because identity is unknowable",
-      "singleInstanceGuard acquireInstanceLock on Linux, rules out init as a lock holder through the real /proc read",
-      "singleInstanceGuard acquireInstanceLock re-takes a lock recorded under our own pid (crash-restart same pid file)",
-      "singleInstanceGuard acquireInstanceLock records its own identity in the lock, which is what makes reuse detectable",
-      "singleInstanceGuard acquireInstanceLock refuses a real second encoder started under an absolute node path",
-      "singleInstanceGuard acquireInstanceLock refuses on a legacy bare-pid lock whose holder IS running an encoder",
-      "singleInstanceGuard acquireInstanceLock refuses on a legacy lock when the holder cannot be described at all",
-      "singleInstanceGuard acquireInstanceLock refuses when a live other process holds the lock",
-      "singleInstanceGuard acquireInstanceLock refuses when identity cannot be established, which is the safe side",
-      "singleInstanceGuard acquireInstanceLock still refuses when the live pid IS the process that took the lock",
-      "singleInstanceGuard acquireInstanceLock takes the lock, writes our pid, and release removes the file",
-      "singleInstanceGuard acquireInstanceLock waits out an illegible lock instead of breaking it on sight"
-    ],
     "5d7f276ce8da175d": [
       "DOGE selection target covers the dust floor plus surcharge funds a sub-soft-dust payment from 1000000 + 1150000",
       "DOGE selection target covers the dust floor plus surcharge funds a sub-soft-dust payment from 1150000 + 1000000",
@@ -1098,13 +1050,6 @@
       "XChainEncoder TAPROOT envelope key-path cancel outpoint shares the create_tx outpoint rule accepts a decimal-string vout and an uppercase txid, building canonical forms",
       "XChainEncoder TAPROOT envelope key-path cancel outpoint shares the create_tx outpoint rule keys a zero-padded vout as its integer, so it collides with create_tx",
       "XChainEncoder TAPROOT envelope key-path cancel outpoint shares the create_tx outpoint rule still rejects every non-integer vout spelling as a typed commitVout error"
-    ],
-    "5d8c57c509530fae": [
-      "previous transaction byte budgets for segwit and unchanged builds applies the cumulative byte budget to segwit attachPrevTx copies",
-      "previous transaction byte budgets for segwit and unchanged builds keeps an under-budget PSBT byte-identical",
-      "previous transaction byte budgets refuses cumulative copies of one parent before the build exceeds its byte budget",
-      "previous transaction byte budgets refuses one previous transaction above the parent byte budget",
-      "previous transaction byte budgets under concurrency admits concurrent ordinary builds fetched through the node connector"
     ],
     "5f71ef1c2c9a60f2": [
       "UTXO_TRACKER_PROFILE=remote fails closed UtxoTracker.assertTrackerReady types a transport failure in the remote profile",
@@ -1273,16 +1218,15 @@
       "XChainEncoder.createTransaction() custom dust parameter does NOT override the fee floor (fee floor uses this.dustAmount)",
       "XChainEncoder.createTransaction() custom dust parameter overrides finalDust for MULTISIGN output value when it raises the floor"
     ],
-    "68c2f9984486c629": [
-      "previous transaction byte budgets for P2SH reveal legs holds every P2SH reveal leg copy in the request lease until the build settles",
-      "previous transaction byte budgets for P2SH reveal legs keeps an under-budget P2SH reveal PSBT byte-identical",
-      "previous transaction byte budgets for P2SH reveal legs refuses a P2SH reveal once the client share of the lease is spent",
-      "previous transaction byte budgets for P2SH reveal legs refuses a P2SH reveal whose leg copies exceed the build byte budget"
-    ],
     "6a7197d4097f3c0c": [
       "XChainEncoder.createTransaction(): non-segwit UTXO path calls connector.getTransactionHex for a P2PKH UTXO",
       "XChainEncoder.createTransaction(): non-segwit UTXO path stores the nonWitnessUtxo buffer from the hex for legacy inputs",
       "XChainEncoder.createTransaction(): non-segwit UTXO path uses multiple UTXOs when first is insufficient to cover fee"
+    ],
+    "6a874601dbd714de": [
+      "XChainEncoder consensus-pin boot guard fails closed: a pin mismatch aborts construction rather than authoring under a drifted bundle",
+      "XChainEncoder consensus-pin boot guard the real check passes for the bundle actually vendored here",
+      "XChainEncoder consensus-pin boot guard verifies the vendored bundle at construction, with the net portion of the network key"
     ],
     "6b03cb1158d948c7": [
       "Category D: tracker-fetched UTXO above 2^53-1 satoshis reaches the freshness gate, which a sync-less envelope failed open past",
@@ -1341,28 +1285,6 @@
       "caller identity: base58 script-hash addresses are refused refuses a P2SH address minted for any supported coin and network",
       "caller identity: base58 script-hash addresses are refused refuses the P2SH identity on the chunk lane before any gate script is built",
       "caller identity: base58 script-hash addresses are refused still resolves a P2PKH address minted for any supported coin and network to HASH160(pubkey)"
-    ],
-    "70c8dc328c25446d": [
-      "BlockchainConnector.getTransactionHex() includes the txid in the \"not found\" error message",
-      "BlockchainConnector.getTransactionHex() node RPC error detail keeps the code and message of an HTTP 500 -28 answer",
-      "BlockchainConnector.getTransactionHex() node RPC error detail keeps the code and message of an HTTP 500 -8 answer",
-      "BlockchainConnector.getTransactionHex() node RPC error detail still gives the txindex hint for an HTTP 500 -5 answer",
-      "BlockchainConnector.getTransactionHex() reply bounds caps the verbose node response before axios buffers it",
-      "BlockchainConnector.getTransactionHex() reply bounds queues node fetches past the slot limit instead of refusing them",
-      "BlockchainConnector.getTransactionHex() requests the verbose form even when a caller passes a second argument",
-      "BlockchainConnector.getTransactionHex() rethrows transport errors directly",
-      "BlockchainConnector.getTransactionHex() returns the hex string on success",
-      "BlockchainConnector.getTransactionHex() sends auth credentials",
-      "BlockchainConnector.getTransactionHex() sends getrawtransaction with correct txid and verbose=true",
-      "BlockchainConnector.getTransactionHex() throws \"not found\" message when error.code is -5",
-      "BlockchainConnector.getTransactionHex() throws generic error when result is missing and error is not -5",
-      "BlockchainConnector.getTransactionHex() unknown txid keeps the code and message of an HTTP 200 error body",
-      "BlockchainConnector.getTransactionHex() unknown txid logs the node reason rather than a bare status code",
-      "BlockchainConnector.getTransactionHex() unknown txid rejects an HTTP 200 -5 answer as an operational PREV_TX_NOT_FOUND error",
-      "BlockchainConnector.getTransactionHex() unknown txid rejects an HTTP 500 -5 answer as an operational PREV_TX_NOT_FOUND error",
-      "BlockchainConnector.getTransactionHex() unknown txid rethrows a bodiless transport failure as the original error object",
-      "previous-transaction fetch slots refuses a fetch still queued at its wait deadline and frees every slot",
-      "previous-transaction fetch slots serves queued fetches round-robin across clients"
     ],
     "71168814d61ac771": [
       "Encoding Chunk Boundaries: Full Pipeline OP_RETURN auto-select threshold (75/76 chars) 74-char data (compiled=75) \u2192 OP_RETURN (75+4=79 < 80)",
@@ -1475,9 +1397,6 @@
     "78ea596173e06da0": [
       "XChainEncoder.createTransaction() P2SH encoding path (tx2: spending) creates tx2 with P2SH input and OP_RETURN marker"
     ],
-    "7948d5c75ba2d32c": [
-      "GET /status cached node-tier recovery recovers after a cached wrong-network answer changes to the configured tier"
-    ],
     "798caf390d067cdd": [
       "legacy P2SH multisig funding weight ceiling allows and signs a large build whose final weight stays below the limit",
       "legacy P2SH multisig funding weight ceiling refuses an exact-input build above the standard transaction weight"
@@ -1555,6 +1474,32 @@
       "BlockchainConnector.getBlockCount() returns null when the request throws",
       "BlockchainConnector.getBlockCount() sends getblockcount"
     ],
+    "807a63a77985ea07": [
+      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a legacy bare-pid lock whose holder is npm's shell wrapper",
+      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a legacy bare-pid lock whose holder is the npm parent",
+      "singleInstanceGuard acquireInstanceLock [REGRESSION] breaks a lock whose live pid has been REUSED by another process",
+      "singleInstanceGuard acquireInstanceLock breaks a legacy bare-pid lock whose holder is unrelated",
+      "singleInstanceGuard acquireInstanceLock breaks a lock with garbage contents",
+      "singleInstanceGuard acquireInstanceLock breaks a stale lock held by a dead pid",
+      "singleInstanceGuard acquireInstanceLock honors ENCODER_INSTANCE_LOCK_FILE from env when no path arg given",
+      "singleInstanceGuard acquireInstanceLock leaves no .tmp file behind after an acquire/release cycle",
+      "singleInstanceGuard acquireInstanceLock names the in-process stores in the lock-conflict refusal",
+      "singleInstanceGuard acquireInstanceLock never leaves a half-written record observable at the lock path",
+      "singleInstanceGuard acquireInstanceLock off Linux, refuses on the same lock because identity is unknowable",
+      "singleInstanceGuard acquireInstanceLock on Linux, rules out init as a lock holder through the real /proc read",
+      "singleInstanceGuard acquireInstanceLock re-takes a lock recorded under our own pid (crash-restart same pid file)",
+      "singleInstanceGuard acquireInstanceLock records an ownership token, which is what release verifies against",
+      "singleInstanceGuard acquireInstanceLock records its own identity in the lock, which is what makes reuse detectable",
+      "singleInstanceGuard acquireInstanceLock refuses a real second encoder started under an absolute node path",
+      "singleInstanceGuard acquireInstanceLock refuses on a legacy bare-pid lock whose holder IS running an encoder",
+      "singleInstanceGuard acquireInstanceLock refuses on a legacy lock when the holder cannot be described at all",
+      "singleInstanceGuard acquireInstanceLock refuses when a live other process holds the lock",
+      "singleInstanceGuard acquireInstanceLock refuses when identity cannot be established, which is the safe side",
+      "singleInstanceGuard acquireInstanceLock release does not delete a lock that has changed hands",
+      "singleInstanceGuard acquireInstanceLock still refuses when the live pid IS the process that took the lock",
+      "singleInstanceGuard acquireInstanceLock takes the lock, writes our pid, and release removes the file",
+      "singleInstanceGuard acquireInstanceLock waits out an illegible lock instead of breaking it on sight"
+    ],
     "8125cb09f89c6f70": [
       "Encoder input validator validateRawTxHex accepts hex between the p2shHex cap and the broadcast cap (an envelope reveal)",
       "Encoder input validator validateRawTxHex accepts well-formed hex and returns it",
@@ -1609,12 +1554,6 @@
       "XChainEncoder fee-rate cap multiplier 0 disables the relative cap, but the fixed 100x burn backstop still applies",
       "XChainEncoder fee-rate cap refuses to build when relayfee cannot be resolved",
       "XChainEncoder fee-rate cap rejects a drain-shaped absolute fee with a RangeError"
-    ],
-    "84895ba6bcb2b79b": [
-      "reveal builds do not reserve funding candidates binds a deterministic key without claiming an unused funding outpoint",
-      "reveal builds do not reserve funding candidates does not query or require funding candidates for a two-step reveal",
-      "reveal builds do not reserve funding candidates marks both reveal shapes as skipping funding selection",
-      "reveal builds do not reserve funding candidates orders string-valued UTXOs numerically"
     ],
     "84d5e56a7525d421": [
       "outputless reveal leg diagnostics P2SH refuses a reveal whose value output leaves less than the relay fee",
@@ -1707,6 +1646,23 @@
     "8f324f20d5abfee5": [
       "XChainEncoder.createTransaction() - change edge cases does not add change output when changeSatoshis is 0",
       "XChainEncoder.createTransaction() - change edge cases does not throw when changeSatoshis <= dustAmount and no change address"
+    ],
+    "90700e68ae785acd": [
+      "BlockchainConnector.assertNodeTier() chain matching passes a mainnet encoder on a node reporting chain \"main\"",
+      "BlockchainConnector.assertNodeTier() chain matching passes a regtest encoder on a node reporting chain \"regtest\"",
+      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"test\"",
+      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"testnet3\"",
+      "BlockchainConnector.assertNodeTier() chain matching passes a testnet encoder on a node reporting chain \"testnet4\"",
+      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"regtest\" with NODE_CHAIN_MISMATCH",
+      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"signet\" with NODE_CHAIN_MISMATCH",
+      "BlockchainConnector.assertNodeTier() chain matching refuses a mainnet encoder on a node reporting chain \"test\" with NODE_CHAIN_MISMATCH",
+      "BlockchainConnector.assertNodeTier() chain matching refuses a regtest encoder on a node reporting chain \"testnet4\" with NODE_CHAIN_MISMATCH",
+      "BlockchainConnector.assertNodeTier() chain matching refuses a testnet encoder on a node reporting chain \"main\" with NODE_CHAIN_MISMATCH",
+      "BlockchainConnector.assertNodeTier() pass-through and caching costs no further RPC once a matching node has passed",
+      "BlockchainConnector.assertNodeTier() pass-through and caching lets a response with no chain field through, warning once across calls",
+      "BlockchainConnector.assertNodeTier() pass-through and caching lets a transport error through",
+      "BlockchainConnector.assertNodeTier() pass-through and caching lets an unrecognized chain string through",
+      "BlockchainConnector.assertNodeTier() pass-through and caching skips the check when no consensus network was given"
     ],
     "909e8b2ca5e1e57b": [
       "single-chunk P2SH reveal with a custom output keeps at most the base fee plus surcharge for payment 100000",
@@ -1836,6 +1792,21 @@
       "TxSizeEstimator .estimateP2shInputWithRedeem(redeemData) uses OP_PUSHDATA2 (3-byte push) at redeem 256 bytes",
       "TxSizeEstimator .estimateP2shOutput() always returns 32",
       "TxSizeEstimator .estimateP2wshOutput() always returns 43"
+    ],
+    "99f46ad865902c51": [
+      "GET /status publishes the lag ceiling its readiness was gated on @regression follows a non-default ceiling rather than reporting the default",
+      "GET /status publishes the lag ceiling its readiness was gated on @regression leaves the documented JSON-RPC health() shape alone",
+      "GET /status publishes the lag ceiling its readiness was gated on @regression reports tracker_max_lag_blocks equal to the gate create_tx enforces",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a halted tracker reads NOT synced even at lag 0",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a reconverged tracker reads synced and mempool-ready",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker ahead of the node reads NOT synced",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker that omits mempool_ready fails open",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker whose mempool has not reconverged reads NOT synced at lag 0",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression lag at the ceiling stays synced (create_tx serves at lag == max)",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression lag over maxUtxoTrackerLagBlocks reads NOT synced even when the tracker says synced",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression null/absent lag fails open, matching create_tx overLag gate",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression reports tracker_halted false for a running tracker",
+      "health(): tracker_synced is serve-readiness (create_tx parity) @regression tracker verdict synced:false stays not synced regardless of lag"
     ],
     "9a05dc7d05139e84": [
       "Security: probe variants Express routes to the probe handlers answers every variant from the probe reserve while the main gate sheds",
@@ -1991,17 +1962,6 @@
       "Security: validation integrity (regex anchors + set membership) anchors the compressedPubKey regex (rejects leading and trailing junk)",
       "Security: validation integrity (regex anchors + set membership) anchors the p2shHash regex the same way"
     ],
-    "a179f68a7deab67f": [
-      "request resource budgets binds the reservation scope and refuses an in-flight byte overrun",
-      "request resource budgets derives an HTTP request scope from the resolved client IP",
-      "request resource budgets groups IPv6 request scopes by the limiter IPv6 subnet",
-      "request resource budgets releases a build lease when the build settles, including when it throws",
-      "request resource client shares holds one client to its share of the PSBT response pool",
-      "request resource client shares holds one client to its share of the previous-transaction pool",
-      "request resource release closes a response that does not drain within the write deadline",
-      "request resource release keeps capping PSBT bytes for a build still running after its client hung up",
-      "request resource release refuses a PSBT charge outside build work once the connection ended"
-    ],
     "a1d049e9d9b2cc99": [
       "Encoder input validator validateUtxoArray / validateUtxoEntry coerces numeric-string confirmations and rejects untyped values",
       "Encoder input validator validateUtxoArray / validateUtxoEntry coerces vout/value and defaults confirmations",
@@ -2014,6 +1974,9 @@
     "a45f8a96b0058de5": [
       "create_tx aggregate build deadline releases every claimed legacy input when sequential lookups exceed the deadline",
       "create_tx aggregate build deadline uses a positive injected deadline and falls back for invalid values"
+    ],
+    "c240cb261194deca": [
+      "create_tx aggregate build deadline handles a rejecting step when the deadline expired before the wait began"
     ],
     "a54b04e2034f9891": [
       "UtxoTracker.getUtxosFromAddress() accepts an empty utxos array",
@@ -2183,10 +2146,6 @@
       "Change Address Boundaries negative changeSatoshis throws INSUFFICIENT_FUNDS when fee exceeds input (change address present)",
       "Change Address Boundaries negative changeSatoshis throws INSUFFICIENT_FUNDS with a null change address too"
     ],
-    "b67c65f7c2e8575b": [
-      "singleInstanceGuard acquireInstanceLock records an ownership token, which is what release verifies against",
-      "singleInstanceGuard acquireInstanceLock release does not delete a lock that has changed hands"
-    ],
     "b70b109181c9f1fc": [
       "BlockchainConnector.sendRawTransaction() maxfeerate retry does NOT retry on regtest for non-fee-cap errors",
       "BlockchainConnector.sendRawTransaction() maxfeerate retry does NOT retry on the fee-cap error when chain is not regtest",
@@ -2244,10 +2203,6 @@
       "BlockchainConnector.sendRawTransaction() throws when JSON-RPC response contains an error field",
       "BlockchainConnector.sendRawTransaction() uses error.message from JSON-RPC error when present",
       "BlockchainConnector.sendRawTransaction() uses the message from error.response.data.error when code is -26"
-    ],
-    "b98e13e5db22a07b": [
-      "tracker HTTP 429 readiness agreement does not label a non-429 tracker failure as rate-limited",
-      "tracker HTTP 429 readiness agreement keeps sync reads and builds fail closed while /status carries its bounded verdict"
     ],
     "b9beb9ad608568f2": [
       "REG-04: Validator Functions REG-04.10: validateCustomOutputs() returns null for null input",
@@ -2317,6 +2272,19 @@
       "envelope-cancel outpoint reservation @regression the first build's ticket still releases after a failed retry",
       "envelope-cancel outpoint reservation @regression three overlapping builds: an out-of-order failure frees nothing"
     ],
+    "bc8c740f1b28c9a1": [
+      "BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded mismatch clears a recorded genesis mismatch once the node answers the pinned hash",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin after a recorded mismatch keeps a recorded genesis mismatch when the next hash is only unreadable",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin never asks for the hash when the tier already refused the node",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin passes a matching hash in any case and caches the pass",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin refuses a node on the same tier with a different block-0 hash, every call",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin sends no getblockhash while the pin is \"\"",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin sends no getblockhash while the pin is null",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer lets a malformed result through, warning once and retrying on the next call",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer lets an error body through, warning once and retrying on the next call",
+      "BlockchainConnector.assertNodeTier() block-0 hash pin when the node cannot answer still checks the hash when the tier cannot be read",
+      "CryptoNetworks.getChainGenesisHash() returns null for every supported network while the registry pins none, and for an unknown key"
+    ],
     "bccc1cc83d946a18": [
       "singleInstanceGuard assertSingleInstance names every in-process store in the replica refusal",
       "singleInstanceGuard assertSingleInstance passes when ENCODER_REPLICAS is empty",
@@ -2371,9 +2339,6 @@
       "UtxoTracker.getUtxosFromAddress() freshness gate refuses a page without sync on the remote profile",
       "UtxoTracker.getUtxosFromAddress() freshness gate refuses an unhealthy first page before a later page can authorize its rows",
       "UtxoTracker.getUtxosFromAddress() freshness gate returns a healthy classified page unchanged"
-    ],
-    "c240cb261194deca": [
-      "create_tx aggregate build deadline handles a rejecting step when the deadline expired before the wait began"
     ],
     "c29f3481850f5d9f": [
       "E2E-9: Round-Trip Verification E2E-9.1: OP_RETURN SEND round-trip encode \u2192 extract \u2192 deobfuscate \u2192 decompile \u2192 exact match",
@@ -2442,6 +2407,11 @@
       "XChainEncoder.createTransaction() library boolean validation rejects options.exactInputs carried on a function",
       "XChainEncoder.createTransaction() library boolean validation rejects options.exactInputs carried on an array",
       "XChainEncoder.createTransaction() library boolean validation rejects options.exactInputs carried on an inherited property"
+    ],
+    "c660372eab4bb47a": [
+      "reveal builds do not reserve funding candidates binds a deterministic key without claiming an unused funding outpoint",
+      "reveal builds do not reserve funding candidates does not query or require funding candidates for a two-step reveal",
+      "reveal builds do not reserve funding candidates marks both reveal shapes as skipping funding selection"
     ],
     "c67fd5ac2d0b5ff4": [
       "get_tx_block tracker proxy request errors refuses an unhealthy tracker before requesting the transaction block",
@@ -2595,14 +2565,6 @@
     "cbb165a359525e9c": [
       "protocol changes parity with documentation canonical matches the canonical envelope-recognition activation map"
     ],
-    "cc418e39209530eb": [
-      "mainnet prelaunch seed source admission leaves testnet admission unchanged",
-      "mainnet prelaunch seed source admission refuses an address listed for another coin",
-      "mainnet prelaunch seed source admission refuses an unlisted selected input even when params.pubkey is the listed address",
-      "mainnet prelaunch seed source admission returns a PSBT when selected input 0 is owned by the coin seed source",
-      "mainnet prelaunch seed source admission still admits the operator override from an unlisted source",
-      "mainnet prelaunch seed source admission still admits validator actions from an unlisted source"
-    ],
     "cc54aa46235cfca0": [
       "XChainEncoder TAPROOT native fee placement does not create a native-fee output when custom outputs are null",
       "XChainEncoder TAPROOT native fee placement puts the native-fee output on the commit transaction"
@@ -2754,32 +2716,11 @@
       "Chaos Category D: Arithmetic & State Corruption D-4: UTXO array mutation across calls createTransaction mutates the caller's utxos array in-place",
       "Chaos Category D: Arithmetic & State Corruption D-4: UTXO array mutation across calls second call with same pre-sorted array still succeeds"
     ],
-    "dd73f4d627415319": [
-      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping fee=null flows through as null (auto-fee mode)",
-      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping feePerKb bypasses RPC call",
-      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping utxos passed as array are forwarded correctly",
-      "REG-08: API Contract Regression REG-08.1: validateAll \u2192 createTransaction parameter mapping valid params flow through without error",
-      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) data > 65536 bytes produces RangeError",
-      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) invalid encoding value produces TypeError",
-      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) negative fee produces RangeError",
-      "REG-08: API Contract Regression REG-08.2: Validation errors (code -32602 pattern) null params produces TypeError",
-      "REG-08: API Contract Regression REG-08.3: Encoder errors (code -32603 pattern) no UTXOs error is a plain Error",
-      "REG-08: API Contract Regression REG-08.4: PSBT serialization encoding is one of the four valid encoding strings",
-      "REG-08: API Contract Regression REG-08.4: PSBT serialization psbt hex can be parsed back by Psbt.fromHex()",
-      "REG-08: API Contract Regression REG-08.4: PSBT serialization result.psbt hex is non-empty and valid hex",
-      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal returns a complete in-cap result unchanged",
-      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal surfaces an oversized set as -32010 and never as an empty result",
-      "REG-08: API Contract Regression REG-08.5: get_utxos result-cap refusal wires application configuration into the public tracker connector",
-      "REG-08: api.js comment contract changes no executable source line in the comment rewrite",
-      "REG-08: api.js comment contract keeps consecutive line-comment blocks to three lines",
-      "REG-08: get_utxos application configuration wires the public application environment into its existing connector"
-    ],
-    "de638ed890bafa4b": [
-      "reservation scope isolation @security fails open with a warning when the global reservation map is full",
-      "reservation scope isolation @security keeps an envelope-cancel claim private to the client that built it",
-      "reservation scope isolation @security lets another client build from the same public outpoint while preserving same-client blocking",
-      "reservation scope isolation @security refuses one client past its live reservation cap without affecting another client",
-      "reservation scope isolation @security releases only the scoped claim named by a ticket"
+    "dfa0e033986b73ce": [
+      "JSON-RPC create_tx node tier deadline bounds a node tier query that never settles",
+      "JSON-RPC create_tx node tier deadline builds normally after a fast tier pass",
+      "JSON-RPC create_tx node tier deadline handles a tier rejection that arrives after the deadline",
+      "JSON-RPC create_tx node tier deadline passes the entry deadline to the build after a slow tier check"
     ],
     "df3f001bb98aacbf": [
       "UtxoTracker constructor accepts application configuration after connector construction",
@@ -2798,12 +2739,6 @@
       "REG-04: Validator Functions REG-04.14: validateAll() integration throws TypeError for string params",
       "REG-04: Validator Functions REG-04.14: validateAll() integration throws a SHAPE error for positional array params, not a missing-field one",
       "REG-04: Validator Functions REG-04.14: validateAll() integration validates P2SH pair atomically (rejects partial pair)"
-    ],
-    "dfa0e033986b73ce": [
-      "JSON-RPC create_tx node tier deadline bounds a node tier query that never settles",
-      "JSON-RPC create_tx node tier deadline builds normally after a fast tier pass",
-      "JSON-RPC create_tx node tier deadline handles a tier rejection that arrives after the deadline",
-      "JSON-RPC create_tx node tier deadline passes the entry deadline to the build after a slow tier check"
     ],
     "dfdfc61603d906bd": [
       "encoder FILE payload compression (spec Part B) validator accepts compress as an optional boolean; absent means \"use the deployment default\""
@@ -2899,11 +2834,6 @@
       "XChainEncoder P2SH reveal headroom scales the leg with the fee rate and with the payload size",
       "XChainEncoder P2SH reveal headroom the DOGE reveal is no longer a full burn: it leaves a >= dust output to the caller"
     ],
-    "e47465cb13bea3d0": [
-      "bin test CI wiring collects every bin test through one script",
-      "bin test CI wiring runs ci:bin after conformance in the aggregate CI script",
-      "bin test CI wiring runs ci:bin in the local and hosted drift guards"
-    ],
     "e491c755e12a2e11": [
       "P2SH reveal uplift ceilings keeps the fixed burn backstop when the relative fee cap is disabled",
       "P2SH reveal uplift ceilings keeps the operator rate cap below the fixed backstop"
@@ -2960,13 +2890,6 @@
       "REG-32: create_tx answers a server fault with -32603 or a tracker error keeps the stable operational reason when details also contain reason",
       "REG-32: the other build paths keep node faults off -32602 answers -32603 from create_envelope_cancel_tx when the node reports no relayfee",
       "REG-32: the other build paths keep node faults off -32602 raises a plain Error, not a RangeError, from the output-uplift invariant"
-    ],
-    "e65334ebd7da5c87": [
-      "XChainEncoder consensus-pin boot guard fails closed: a pin mismatch aborts construction rather than authoring under a drifted bundle",
-      "XChainEncoder consensus-pin boot guard the real check passes for the bundle actually vendored here",
-      "XChainEncoder consensus-pin boot guard the real mainnet check accepts the bundle actually vendored here",
-      "XChainEncoder consensus-pin boot guard the real mainnet check refuses a tampered vendored coin file",
-      "XChainEncoder consensus-pin boot guard verifies the vendored bundle at construction, with the net portion of the network key"
     ],
     "e7c999138f1836f2": [
       "BlockchainConnector getMempoolEntry returns null for an HTTP 200 RPC -5 mempool miss",
@@ -3081,22 +3004,6 @@
       "identity pin values compares a freshly built pin equal to itself",
       "identity pin values normalizes comparable values in deterministic key order",
       "identity pin values reports exactly one changed coin digest"
-    ],
-    "ee8ed974bc2f8630": [
-      "GET /status publishes the lag ceiling its readiness was gated on @regression follows a non-default ceiling rather than reporting the default",
-      "GET /status publishes the lag ceiling its readiness was gated on @regression leaves the documented JSON-RPC health() shape alone",
-      "GET /status publishes the lag ceiling its readiness was gated on @regression reports tracker rate limiting as an unready dependency with context",
-      "GET /status publishes the lag ceiling its readiness was gated on @regression reports tracker_max_lag_blocks equal to the gate create_tx enforces",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a halted tracker reads NOT synced even at lag 0",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a reconverged tracker reads synced and mempool-ready",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker ahead of the node reads NOT synced",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker that omits mempool_ready fails open",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression a tracker whose mempool has not reconverged reads NOT synced at lag 0",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression lag at the ceiling stays synced (create_tx serves at lag == max)",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression lag over maxUtxoTrackerLagBlocks reads NOT synced even when the tracker says synced",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression null/absent lag fails open, matching create_tx overLag gate",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression reports tracker_halted false for a running tracker",
-      "health(): tracker_synced is serve-readiness (create_tx parity) @regression tracker verdict synced:false stays not synced regardless of lag"
     ],
     "ef8432a4a1ba859e": [
       "REG-09: 2026-07-03 deepdive encoder fixes FIX K: get_utxos validates the address param before the tracker call rejects an object-valued address with code -32602",
@@ -3295,11 +3202,10 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 233,
-      "titleCount": 1726,
+      "fileCount": 219,
+      "titleCount": 1655,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
-        "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
         "test/unit/XChainEncoder/build_transaction/policy_flags.test.js": "c5c7a270cab760c3",
         "test/unit/XChainEncoder/caller_pubkey_resolution.test.js": "be87ec7e82b5c79d",
         "test/unit/XChainEncoder/caller_script_hash_refusal.test.js": "6fcfbf2ce184577a",
@@ -3325,13 +3231,12 @@
         "test/unit/api/mainnet_prelaunch_refusal.test.js": "714506268452508a",
         "test/unit/api/middleware_order.test.js": "cc7754caab01c0b9",
         "test/unit/api/no_bare_param_errors.test.js": "c902501b3d758dbd",
-        "test/unit/api/node_tier_deadline/node_tier_gate_deadline.test.js": "dfa0e033986b73ce",
         "test/unit/api/node_tier_gate.test.js": "9c17ba99020cba7c",
+        "test/unit/api/node_tier_deadline/node_tier_gate_deadline.test.js": "dfa0e033986b73ce",
         "test/unit/api/non_json_content_type.test.js": "6f52641b0158c98a",
         "test/unit/api/openrpc_coverage.test.js": "375a88b4921b5b54",
         "test/unit/api/openrpc_key_exemption.test.js": "b7508c7d593792ce",
-        "test/unit/api/psbt_response.test/psbt_response_budget.test.js": "3a57ad8fe4b594e1",
-        "test/unit/api/serve_readiness.test/health_serve_readiness.test.js": "ee8ed974bc2f8630",
+        "test/unit/api/serve_readiness.test/health_serve_readiness.test.js": "99f46ad865902c51",
         "test/unit/api/serve_readiness.test/serve_readiness_remote_profile.test.js": "4149ee8f23fa4b8b",
         "test/unit/api/serve_readiness.test/serve_readiness_tracker_refusal_log.test.js": "24f60ff99784191b",
         "test/unit/api/serve_readiness.test/tracker_budget.test.js": "7f9a570701555968",
@@ -3341,7 +3246,7 @@
         "test/unit/blockchain_connector.test.js": "52961e7b06b0e39f",
         "test/unit/blockchain_connector.test/01_get_network_info.test.js": "e1423a6af229c1b4",
         "test/unit/blockchain_connector.test/02_is_regtest.test.js": "995c5c346314f418",
-        "test/unit/blockchain_connector.test/03_get_transaction_hex.test.js": "70c8dc328c25446d",
+        "test/unit/blockchain_connector.test/03_get_transaction_hex.test.js": "2087b0a303d4072f",
         "test/unit/blockchain_connector.test/04_send_raw_transaction.test.js": "b906f7728955c7e9",
         "test/unit/blockchain_connector.test/05_send_raw_transaction_maxfeerate_retry.test.js": "b70b109181c9f1fc",
         "test/unit/blockchain_connector.test/06_get_fee_per_kilobyte.test.js": "e1b10cc67b1fee13",
@@ -3350,11 +3255,10 @@
         "test/unit/blockchain_connector.test/09_get_block_count.test.js": "8034f6c2b890b23c",
         "test/unit/blockchain_connector.test/10_sanitize_rpc_error_parity.test.js": "2883f0e9d248552e",
         "test/unit/blockchain_connector.test/11_rpc_timeout_env.test.js": "03e0966ef3abab8e",
-        "test/unit/blockchain_connector.test/12_node_tier.test.js": "568ff5e129834000",
+        "test/unit/blockchain_connector.test/12_node_tier.test.js": "90700e68ae785acd",
         "test/unit/blockchain_connector.test/13_test_chain_implausible_estimate.test.js": "4d2fee8572bf0a2f",
-        "test/unit/blockchain_connector.test/14_node_genesis.test.js": "037b30c6fe450c09",
+        "test/unit/blockchain_connector.test/14_node_genesis.test.js": "bc8c740f1b28c9a1",
         "test/unit/blockchain_connector.test/15_fee_estimate_transport_failure.test.js": "9bc7bffa0b71b13d",
-        "test/unit/blockchain_connector.test/15_node_tier_recovery.test.js": "7948d5c75ba2d32c",
         "test/unit/blockchain_connector.test/16_regtest_fee_answered_error.test.js": "0961feedabdbe771",
         "test/unit/build/apply_bufferutils_patch.test.js": "2266e75e0bcc3aca",
         "test/unit/build/compression.test.js": "41e23c0843778aa7",
@@ -3383,15 +3287,13 @@
         "test/unit/build/utxo_tracker.test/04_tracker_error_text_sanitized.test.js": "7c389d641b338e93",
         "test/unit/build/utxo_tracker.test/05_freshness_gate.test.js": "c1f50da66cbe2a22",
         "test/unit/build/utxo_tracker.test/06_tracker_refusal_public_text.test.js": "56de219dbcb25bb2",
-        "test/unit/build/utxo_tracker.test/07_tracker_429_readiness.test.js": "b98e13e5db22a07b",
         "test/unit/build/utxo_tracker_get_tx_block.test.js": "c67fd5ac2d0b5ff4",
         "test/unit/build/utxo_tracker_tx_status_budget.test.js": "50644120c8684b81",
         "test/unit/chain_identity_genesis.test.js": "360eb4295df65345",
         "test/unit/chain_identity_parity.test.js": "55106b3a8b9dd7c7",
-        "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
-        "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
+        "test/unit/coins/coins_conformance.test.js": "2442df610ebb6911",
+        "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "6a874601dbd714de",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
-        "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
         "test/unit/common/validator/message_truncation.test.js": "b50f47cceb49ac60",
@@ -3418,12 +3320,10 @@
         "test/unit/common/validator/value_checks.test.js": "9fbc06b5565c3384",
         "test/unit/crash_handlers.test.js": "3abecfac92095e01",
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
-        "test/unit/observability_log_shipper_rework.test.js": "052b5820aeec09d8",
         "test/unit/pretest_offline.test.js": "66af15e418dfb004",
         "test/unit/protocol/changes.test.js": "f23a5e117558dc06",
         "test/unit/protocol/changes_parity.test.js": "cbb165a359525e9c",
         "test/unit/protocol/validator_wire_actions_conformance.test.js": "6bd5cc878543af4f",
-        "test/unit/repo/ci_wiring_bin_tests.test.js": "e47465cb13bea3d0",
         "test/unit/repo/coverage_thresholds_sync.test.js": "4405034a199528ec",
         "test/unit/repo/docs_openrpc.test.js": "65be62f0e174b504",
         "test/unit/repo/sibling_coverage.test.js": "d8d1e52267ea606f",
@@ -3433,23 +3333,20 @@
         "test/unit/server/cors_origin.test.js": "121f9fc54d5673a7",
         "test/unit/server/gate_metrics.test.js": "d9dfd064ed54396e",
         "test/unit/server/maintenance_window.test.js": "431f63d19efdb2f2",
-        "test/unit/server/psbt_response_budget.test.js": "3a57ad8fe4b594e1",
         "test/unit/server/rate_limit_log.test.js": "6022684cb0a63437",
-        "test/unit/server/request_resources.test.js": "a179f68a7deab67f",
         "test/unit/server/single_instance_guard.test.js": "bccc1cc83d946a18",
-        "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js": "5cba7a9b887beb0e",
+        "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js": "807a63a77985ea07",
         "test/unit/server/single_instance_guard.test/02_is_pid_alive.test.js": "9ad3745dcc03e270",
         "test/unit/server/single_instance_guard.test/03_release_lock_on_signals.test.js": "6248ca3f37b35faa",
         "test/unit/server/single_instance_guard.test/04_stale_break_race.test.js": "20baad174b688d9f",
         "test/unit/server/single_instance_guard.test/05_orphan_break_mutex.test.js": "0a6db4158efadbc4",
-        "test/unit/server/single_instance_guard.test/06_acquire_instance_lock_more.test.js": "b67c65f7c2e8575b",
         "test/unit/xchain_encoder/build_correctness.test/01_relay_floor_size_estimate.test.js": "61d96b51460a6591",
         "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4498c030666a1756",
         "test/unit/xchain_encoder/build_correctness.test/03_deterministic_order.test.js": "09319c2cb6e64dd7",
         "test/unit/xchain_encoder/build_correctness.test/04_p2wsh_reveal_pad_pricing.test.js": "e20711c424a0e00b",
         "test/unit/xchain_encoder/build_correctness.test/05_payment_dust_floor.test.js": "8ca0dd7fdcc4dc00",
         "test/unit/xchain_encoder/build_correctness.test/06_missing_confirmations.test.js": "7e10c19605f33fbd",
-        "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "84895ba6bcb2b79b",
+        "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "c660372eab4bb47a",
         "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
         "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
@@ -3460,8 +3357,6 @@
         "test/unit/xchain_encoder/prev_output_value_check.test/04_segwit_attach_prev_tx.test.js": "cf0706b575a3ca0f",
         "test/unit/xchain_encoder/prev_output_value_check.test/05_prev_tx_memo_per_build.test.js": "8ac518b917de2abf",
         "test/unit/xchain_encoder/prev_output_value_check.test/06_mweb_flagged_prev_tx.test.js": "cef6b8dcf2469c7d",
-        "test/unit/xchain_encoder/prev_output_value_check.test/07_prev_tx_byte_budget.test.js": "5d8c57c509530fae",
-        "test/unit/xchain_encoder/prev_output_value_check.test/08_reveal_leg_byte_budget.test.js": "68c2f9984486c629",
         "test/unit/xchain_encoder/psbt_conformance/bare_multisig_dust_per_coin_model.test.js": "b80964ae5da55ade",
         "test/unit/xchain_encoder/psbt_conformance/bare_multisig_dust_relay_rate.test.js": "79f70c9b2a22cdc8",
         "test/unit/xchain_encoder/psbt_conformance/custom_outputs_not_mutated.test.js": "81ecf756db9b39a4",
@@ -3629,7 +3524,7 @@
     },
     "test:regression": {
       "fileCount": 34,
-      "titleCount": 384,
+      "titleCount": 382,
       "files": {
         "test/regression/reg_01_encoding_types.test.js": "c438a1275387f62b",
         "test/regression/reg_02_obfuscation.test.js": "6c8feaefe1116923",
@@ -3645,7 +3540,7 @@
         "test/regression/reg_05_multi_chain.test.js": "0e91f384a4f7fca1",
         "test/regression/reg_06_p2sh_p2wsh_sequence.test.js": "68346d71243fcd6b",
         "test/regression/reg_07_action_pipeline.test.js": "393ef05040e4ada2",
-        "test/regression/reg_08_api_contract.test.js": "dd73f4d627415319",
+        "test/regression/reg_08_api_contract.test.js": "0020e16cf1da5482",
         "test/regression/reg_09_deepdive_fixes.test.js": "ef8432a4a1ba859e",
         "test/regression/reg_10_utxo_tracker_freshness.test.js": "3f73f2d50c4f2818",
         "test/regression/reg_11_minimal_op_canonicalization.test.js": "76410d2234a85853",
@@ -3671,8 +3566,8 @@
       "skipped": "requires a local bitcoind regtest venue and resets its regtest data directory"
     },
     "test:security": {
-      "fileCount": 10,
-      "titleCount": 81,
+      "fileCount": 9,
+      "titleCount": 76,
       "files": {
         "test/security/concurrency_gate.test.js": "5c149d2d20812d9a",
         "test/security/concurrency_gate.test/01_resolve_limit.test.js": "5140a8874ea32fb0",
@@ -3682,16 +3577,14 @@
         "test/security/input_validation.test.js": "a0863ade61747ae3",
         "test/security/obfuscation_key.test.js": "7fbd6025650718a6",
         "test/security/payload_size.test.js": "f1872a85a8671d97",
-        "test/security/rate_limit_log.test.js": "aa6df06a6ffcd257",
-        "test/security/reservation_scope_isolation.test.js": "de638ed890bafa4b"
+        "test/security/rate_limit_log.test.js": "aa6df06a6ffcd257"
       }
     },
     "test:unit": {
-      "fileCount": 233,
-      "titleCount": 1726,
+      "fileCount": 219,
+      "titleCount": 1655,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
-        "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
         "test/unit/XChainEncoder/build_transaction/policy_flags.test.js": "c5c7a270cab760c3",
         "test/unit/XChainEncoder/caller_pubkey_resolution.test.js": "be87ec7e82b5c79d",
         "test/unit/XChainEncoder/caller_script_hash_refusal.test.js": "6fcfbf2ce184577a",
@@ -3717,13 +3610,12 @@
         "test/unit/api/mainnet_prelaunch_refusal.test.js": "714506268452508a",
         "test/unit/api/middleware_order.test.js": "cc7754caab01c0b9",
         "test/unit/api/no_bare_param_errors.test.js": "c902501b3d758dbd",
-        "test/unit/api/node_tier_deadline/node_tier_gate_deadline.test.js": "dfa0e033986b73ce",
         "test/unit/api/node_tier_gate.test.js": "9c17ba99020cba7c",
+        "test/unit/api/node_tier_deadline/node_tier_gate_deadline.test.js": "dfa0e033986b73ce",
         "test/unit/api/non_json_content_type.test.js": "6f52641b0158c98a",
         "test/unit/api/openrpc_coverage.test.js": "375a88b4921b5b54",
         "test/unit/api/openrpc_key_exemption.test.js": "b7508c7d593792ce",
-        "test/unit/api/psbt_response.test/psbt_response_budget.test.js": "3a57ad8fe4b594e1",
-        "test/unit/api/serve_readiness.test/health_serve_readiness.test.js": "ee8ed974bc2f8630",
+        "test/unit/api/serve_readiness.test/health_serve_readiness.test.js": "99f46ad865902c51",
         "test/unit/api/serve_readiness.test/serve_readiness_remote_profile.test.js": "4149ee8f23fa4b8b",
         "test/unit/api/serve_readiness.test/serve_readiness_tracker_refusal_log.test.js": "24f60ff99784191b",
         "test/unit/api/serve_readiness.test/tracker_budget.test.js": "7f9a570701555968",
@@ -3733,7 +3625,7 @@
         "test/unit/blockchain_connector.test.js": "52961e7b06b0e39f",
         "test/unit/blockchain_connector.test/01_get_network_info.test.js": "e1423a6af229c1b4",
         "test/unit/blockchain_connector.test/02_is_regtest.test.js": "995c5c346314f418",
-        "test/unit/blockchain_connector.test/03_get_transaction_hex.test.js": "70c8dc328c25446d",
+        "test/unit/blockchain_connector.test/03_get_transaction_hex.test.js": "2087b0a303d4072f",
         "test/unit/blockchain_connector.test/04_send_raw_transaction.test.js": "b906f7728955c7e9",
         "test/unit/blockchain_connector.test/05_send_raw_transaction_maxfeerate_retry.test.js": "b70b109181c9f1fc",
         "test/unit/blockchain_connector.test/06_get_fee_per_kilobyte.test.js": "e1b10cc67b1fee13",
@@ -3742,11 +3634,10 @@
         "test/unit/blockchain_connector.test/09_get_block_count.test.js": "8034f6c2b890b23c",
         "test/unit/blockchain_connector.test/10_sanitize_rpc_error_parity.test.js": "2883f0e9d248552e",
         "test/unit/blockchain_connector.test/11_rpc_timeout_env.test.js": "03e0966ef3abab8e",
-        "test/unit/blockchain_connector.test/12_node_tier.test.js": "568ff5e129834000",
+        "test/unit/blockchain_connector.test/12_node_tier.test.js": "90700e68ae785acd",
         "test/unit/blockchain_connector.test/13_test_chain_implausible_estimate.test.js": "4d2fee8572bf0a2f",
-        "test/unit/blockchain_connector.test/14_node_genesis.test.js": "037b30c6fe450c09",
+        "test/unit/blockchain_connector.test/14_node_genesis.test.js": "bc8c740f1b28c9a1",
         "test/unit/blockchain_connector.test/15_fee_estimate_transport_failure.test.js": "9bc7bffa0b71b13d",
-        "test/unit/blockchain_connector.test/15_node_tier_recovery.test.js": "7948d5c75ba2d32c",
         "test/unit/blockchain_connector.test/16_regtest_fee_answered_error.test.js": "0961feedabdbe771",
         "test/unit/build/apply_bufferutils_patch.test.js": "2266e75e0bcc3aca",
         "test/unit/build/compression.test.js": "41e23c0843778aa7",
@@ -3775,15 +3666,13 @@
         "test/unit/build/utxo_tracker.test/04_tracker_error_text_sanitized.test.js": "7c389d641b338e93",
         "test/unit/build/utxo_tracker.test/05_freshness_gate.test.js": "c1f50da66cbe2a22",
         "test/unit/build/utxo_tracker.test/06_tracker_refusal_public_text.test.js": "56de219dbcb25bb2",
-        "test/unit/build/utxo_tracker.test/07_tracker_429_readiness.test.js": "b98e13e5db22a07b",
         "test/unit/build/utxo_tracker_get_tx_block.test.js": "c67fd5ac2d0b5ff4",
         "test/unit/build/utxo_tracker_tx_status_budget.test.js": "50644120c8684b81",
         "test/unit/chain_identity_genesis.test.js": "360eb4295df65345",
         "test/unit/chain_identity_parity.test.js": "55106b3a8b9dd7c7",
-        "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
-        "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
+        "test/unit/coins/coins_conformance.test.js": "2442df610ebb6911",
+        "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "6a874601dbd714de",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
-        "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
         "test/unit/common/validator/message_truncation.test.js": "b50f47cceb49ac60",
@@ -3810,12 +3699,10 @@
         "test/unit/common/validator/value_checks.test.js": "9fbc06b5565c3384",
         "test/unit/crash_handlers.test.js": "3abecfac92095e01",
         "test/unit/observability.test.js": "ca8fa416b5e8a763",
-        "test/unit/observability_log_shipper_rework.test.js": "052b5820aeec09d8",
         "test/unit/pretest_offline.test.js": "66af15e418dfb004",
         "test/unit/protocol/changes.test.js": "f23a5e117558dc06",
         "test/unit/protocol/changes_parity.test.js": "cbb165a359525e9c",
         "test/unit/protocol/validator_wire_actions_conformance.test.js": "6bd5cc878543af4f",
-        "test/unit/repo/ci_wiring_bin_tests.test.js": "e47465cb13bea3d0",
         "test/unit/repo/coverage_thresholds_sync.test.js": "4405034a199528ec",
         "test/unit/repo/docs_openrpc.test.js": "65be62f0e174b504",
         "test/unit/repo/sibling_coverage.test.js": "d8d1e52267ea606f",
@@ -3825,23 +3712,20 @@
         "test/unit/server/cors_origin.test.js": "121f9fc54d5673a7",
         "test/unit/server/gate_metrics.test.js": "d9dfd064ed54396e",
         "test/unit/server/maintenance_window.test.js": "431f63d19efdb2f2",
-        "test/unit/server/psbt_response_budget.test.js": "3a57ad8fe4b594e1",
         "test/unit/server/rate_limit_log.test.js": "6022684cb0a63437",
-        "test/unit/server/request_resources.test.js": "a179f68a7deab67f",
         "test/unit/server/single_instance_guard.test.js": "bccc1cc83d946a18",
-        "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js": "5cba7a9b887beb0e",
+        "test/unit/server/single_instance_guard.test/01_acquire_instance_lock.test.js": "807a63a77985ea07",
         "test/unit/server/single_instance_guard.test/02_is_pid_alive.test.js": "9ad3745dcc03e270",
         "test/unit/server/single_instance_guard.test/03_release_lock_on_signals.test.js": "6248ca3f37b35faa",
         "test/unit/server/single_instance_guard.test/04_stale_break_race.test.js": "20baad174b688d9f",
         "test/unit/server/single_instance_guard.test/05_orphan_break_mutex.test.js": "0a6db4158efadbc4",
-        "test/unit/server/single_instance_guard.test/06_acquire_instance_lock_more.test.js": "b67c65f7c2e8575b",
         "test/unit/xchain_encoder/build_correctness.test/01_relay_floor_size_estimate.test.js": "61d96b51460a6591",
         "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4498c030666a1756",
         "test/unit/xchain_encoder/build_correctness.test/03_deterministic_order.test.js": "09319c2cb6e64dd7",
         "test/unit/xchain_encoder/build_correctness.test/04_p2wsh_reveal_pad_pricing.test.js": "e20711c424a0e00b",
         "test/unit/xchain_encoder/build_correctness.test/05_payment_dust_floor.test.js": "8ca0dd7fdcc4dc00",
         "test/unit/xchain_encoder/build_correctness.test/06_missing_confirmations.test.js": "7e10c19605f33fbd",
-        "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "84895ba6bcb2b79b",
+        "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "c660372eab4bb47a",
         "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
         "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
@@ -3852,8 +3736,6 @@
         "test/unit/xchain_encoder/prev_output_value_check.test/04_segwit_attach_prev_tx.test.js": "cf0706b575a3ca0f",
         "test/unit/xchain_encoder/prev_output_value_check.test/05_prev_tx_memo_per_build.test.js": "8ac518b917de2abf",
         "test/unit/xchain_encoder/prev_output_value_check.test/06_mweb_flagged_prev_tx.test.js": "cef6b8dcf2469c7d",
-        "test/unit/xchain_encoder/prev_output_value_check.test/07_prev_tx_byte_budget.test.js": "5d8c57c509530fae",
-        "test/unit/xchain_encoder/prev_output_value_check.test/08_reveal_leg_byte_budget.test.js": "68c2f9984486c629",
         "test/unit/xchain_encoder/psbt_conformance/bare_multisig_dust_per_coin_model.test.js": "b80964ae5da55ade",
         "test/unit/xchain_encoder/psbt_conformance/bare_multisig_dust_relay_rate.test.js": "79f70c9b2a22cdc8",
         "test/unit/xchain_encoder/psbt_conformance/custom_outputs_not_mutated.test.js": "81ecf756db9b39a4",
