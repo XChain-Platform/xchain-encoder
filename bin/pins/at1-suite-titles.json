@@ -3192,6 +3192,20 @@
       "UtxoTracker.getSyncStatus() throws when result is a non-object (string)",
       "UtxoTracker.getSyncStatus() throws when result is missing entirely",
       "UtxoTracker.getSyncStatus() throws when result is null"
+    ],
+    "182889defab5fcf7": [
+      "GET /status publishes tracker_unready_cause @regression includes the cause in a 200 response",
+      "GET /status publishes tracker_unready_cause @regression includes the cause in a 503 response",
+      "health() publishes one closed tracker unready cause @regression keeps lag exactly at the ceiling ready",
+      "health() publishes one closed tracker unready cause @regression reports ahead_of_node for ahead of node",
+      "health() publishes one closed tracker unready cause @regression reports behind_lag for behind by lag",
+      "health() publishes one closed tracker unready cause @regression reports halted for halted",
+      "health() publishes one closed tracker unready cause @regression reports mempool_not_ready for mempool not ready",
+      "health() publishes one closed tracker unready cause @regression reports none for healthy",
+      "health() publishes one closed tracker unready cause @regression reports not_synced for not synced",
+      "health() publishes one closed tracker unready cause @regression reports rate_limited for rate limited",
+      "health() publishes one closed tracker unready cause @regression reports sync_signal_missing for remote sync signal missing",
+      "health() publishes one closed tracker unready cause @regression reports unreachable for unreachable"
     ]
   },
   "scripts": {
@@ -3418,7 +3432,8 @@
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "cc54aa46235cfca0",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/published_vectors.test.js": "331f46bf5c424942",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "94c18ef2f9cbf70d",
-        "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33"
+        "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33",
+        "test/unit/api/serve_readiness.test/tracker_unready_cause.test.js": "182889defab5fcf7"
       }
     },
     "test:boundary": {
@@ -3796,7 +3811,8 @@
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "cc54aa46235cfca0",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/published_vectors.test.js": "331f46bf5c424942",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "94c18ef2f9cbf70d",
-        "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33"
+        "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33",
+        "test/unit/api/serve_readiness.test/tracker_unready_cause.test.js": "182889defab5fcf7"
       }
     }
   }

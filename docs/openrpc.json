@@ -89,6 +89,21 @@
               "type": "boolean",
               "description": "the failed tracker probe received HTTP 429; context only, it never changes readiness"
             },
+            "tracker_unready_cause": {
+              "type": "string",
+              "description": "closed reason for tracker unavailability; never forwards tracker-authored text",
+              "enum": [
+                "none",
+                "unreachable",
+                "rate_limited",
+                "halted",
+                "behind_lag",
+                "ahead_of_node",
+                "not_synced",
+                "mempool_not_ready",
+                "sync_signal_missing"
+              ]
+            },
             "node_tier_mismatch": {
               "type": [
                 "string",
