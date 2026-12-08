@@ -117,6 +117,7 @@ run_tier "ci" npm run ci
 # --- job: drift-guards -------------------------------------------------
 # Recreates the sibling layout (self + xchain-hub side by side) the workflow
 # checks out, and runs the same two checks from the same working directories.
+run_tier "bin test suites" npm run ci:bin
 sync_coins_check() { (cd "$SIB" && "xchain-hub/bin/sync-coins.sh" --check --only "$(basename "$SELF")"); }
 run_tier "drift: coin-registry byte-identity" sync_coins_check
 run_tier "drift: coin consensus-pin conformance" node -e '
