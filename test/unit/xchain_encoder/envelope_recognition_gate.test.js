@@ -123,7 +123,7 @@ describe('assertEnvelopeRecognized()', function () {
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('litecoin-mainnet'), 3153500);
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('bitcoin-testnet'), 0);
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('bitcoin-regtest'), 0);
-        assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-mainnet'), 0);
+        assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-mainnet'), null);
         assert.strictEqual(CryptoNetworks.getEnvelopeRecognitionHeight('dogecoin-testnet'), null);
     });
 });
