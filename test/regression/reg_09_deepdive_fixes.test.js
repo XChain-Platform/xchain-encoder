@@ -281,7 +281,7 @@ describe('REG-09: 2026-07-03 deepdive encoder fixes', () => {
     const address = getTestAddress('bitcoin-regtest')
 
     it('forwards an OperationalError with code -32010 and a machine-readable reason', async () => {
-      encoder.createTransaction = async () => {
+      encoder.createTransactionBy = async () => {
         throw new OperationalError('INSUFFICIENT_FUNDS',
           'insufficient funds: selected inputs total 1000 but 5000 is required',
           { required: 5000, available: 1000 })
@@ -302,7 +302,7 @@ describe('REG-09: 2026-07-03 deepdive encoder fixes', () => {
     })
 
     it('collapses an unexpected internal error to a generic message (no leak)', async () => {
-      encoder.createTransaction = async () => {
+      encoder.createTransactionBy = async () => {
         // A transport error whose message embeds the internal node host:port.
         throw new Error('connect ECONNREFUSED 10.0.0.5:8332')
       }
