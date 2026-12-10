@@ -22,8 +22,8 @@
 const ENVELOPE_RECOGNITION_ACTIVATION = {
     BTC:  { mainnet: 960850, testnet: 0, regtest: 0 },
     LTC:  { mainnet: 3153500, testnet: 0, regtest: 0 },
-    // DOGE mainnet arms at genesis under MR-61 (MR-41).
-    DOGE: { mainnet: 0, testnet: null, regtest: null },
+    // Keep DOGE null because it has no segwit and cannot carry an envelope.
+    DOGE: { mainnet: null, testnet: null, regtest: null },
 };
 
 module.exports = { ENVELOPE_RECOGNITION_ACTIVATION };

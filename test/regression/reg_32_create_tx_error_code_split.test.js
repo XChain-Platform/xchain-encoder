@@ -60,7 +60,7 @@ describe('REG-32: create_tx answers a caller fault with -32602', () => {
 
   it('keeps the message of a TypeError the build raises', async () => {
     const caught = await rejectionOf('create_tx', (encoder) => {
-      encoder.createTransaction = async () => { throw new ParamTypeError('Unknown encoding: "FOO"') }
+      encoder.createTransactionBy = async () => { throw new ParamTypeError('Unknown encoding: "FOO"') }
     }, sendParams())
     assert.strictEqual(caught.code, -32602)
     assert.strictEqual(caught.message, 'Unknown encoding: "FOO"')
@@ -70,7 +70,7 @@ describe('REG-32: create_tx answers a caller fault with -32602', () => {
 describe('REG-32: create_tx answers a server fault with -32603 or a tracker error', () => {
   it('keeps the stable operational reason when details also contain reason', async () => {
     const caught = await rejectionOf('create_tx', (encoder) => {
-      encoder.createTransaction = async () => {
+      encoder.createTransactionBy = async () => {
         throw new OperationalError('INSUFFICIENT_FUNDS', 'Insufficient funds', {
           reason: 'clobbered', required: 5000, available: 100
         })
@@ -162,7 +162,7 @@ describe('REG-32: an unmarked TypeError or RangeError from the build is an inter
     destination: address
   }
   const cases = [
-    ['create_tx', (enc, err) => { enc.createTransaction = async () => { throw err } }, sendParams()],
+    ['create_tx', (enc, err) => { enc.createTransactionBy = async () => { throw err } }, sendParams()],
     ['create_envelope_cancel_tx', (enc, err) => { enc.createEnvelopeCancelTransaction = async () => { throw err } }, cancelParams],
     ['release_inputs', (enc, err) => { enc.releaseReservation = () => { throw err } }, { reservationId: 'f'.repeat(32) }]
   ]

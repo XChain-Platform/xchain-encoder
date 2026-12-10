@@ -43,7 +43,9 @@
  * USAGE
  *   node bin/suite-title-map.js                    human summary
  *   node bin/suite-title-map.js --json             the full map on stdout
- *   node bin/suite-title-map.js --out <file>       write the map as JSON
+ *   node bin/suite-title-map.js --out <file>       write the map as JSON, folding
+ *                                                  declared split parts into
+ *                                                  their pinned parent
  *   node bin/suite-title-map.js --script test      one script only
  *   node bin/suite-title-map.js --compare <pin>    diff the tree against a pin,
  *                                                  exit 1 on dropped coverage
@@ -65,11 +67,12 @@ const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
-const { loadSplits, compareWithSplits } = require('./suite_title_map/split_map.js');
+const { loadSplits, validateSplits, compareWithSplits } = require('./suite_title_map/split_map.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const MOCHA_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'mocha');
 const SIBLING_RESOLVER = path.join(__dirname, 'suite_title_map', 'sibling_resolver.js');
+const DEFAULT_SPLIT_MAP = path.join(__dirname, 'pins', 'suite-title-splits.json');
 
 const NOT_RUN = {
     'test:e2e:service': 'requires a running encoder API service backed by a bitcoind regtest venue',
@@ -224,6 +227,38 @@ function buildMap(only) {
     return { titleSets: sortedSets, scripts };
 }
 
+/** The on-disk pin view: each declared split is stored as one union under its parent. */
+function pinWithSplits(map, splits) {
+    const problems = validateSplits(splits);
+    if (problems.length) throw new Error(`invalid split map: ${problems.join('; ')}`);
+    const titleSets = {};
+    const scripts = {};
+    for (const name of Object.keys(map.scripts)) {
+        const source = map.scripts[name];
+        if (!source.files) { scripts[name] = source; continue; }
+        const expanded = expand(map, name);
+        for (const old of Object.keys(splits).sort()) {
+            const parts = splits[old];
+            if (!parts.some((part) => Object.hasOwn(expanded, part))) continue;
+            const union = parts.flatMap((part) => expanded[part] || []).sort();
+            for (const part of parts) delete expanded[part];
+            expanded[old] = union;
+        }
+        const files = {};
+        let titleCount = 0;
+        for (const rel of Object.keys(expanded).sort()) {
+            const key = setKey(expanded[rel]);
+            titleSets[key] = expanded[rel];
+            files[rel] = key;
+            titleCount += expanded[rel].length;
+        }
+        scripts[name] = { ...source, fileCount: Object.keys(files).length, titleCount, files };
+    }
+    const sortedSets = {};
+    for (const key of Object.keys(titleSets).sort()) sortedSets[key] = titleSets[key];
+    return { titleSets: sortedSets, scripts };
+}
+
 /** The flat {file: [titles]} view of one script in a map, pin or fresh. */
 function expand(map, scriptName) {
     const s = map.scripts[scriptName];
@@ -300,13 +335,13 @@ function main() {
         console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0]);
         return;
     }
-    const map = buildMap(opts.script);
+    const collected = buildMap(opts.script);
 
     if (opts.compare) {
         const pin = JSON.parse(fs.readFileSync(opts.compare, 'utf8'));
         const renames = opts.renameMap ? JSON.parse(fs.readFileSync(opts.renameMap, 'utf8')) : {};
         const splits = opts.splitMap ? loadSplits(opts.splitMap) : {};
-        const differences = compareWithSplits({ pin, fresh: map, renames, splits, only: opts.script, compare });
+        const differences = compareWithSplits({ pin, fresh: collected, renames, splits, only: opts.script, compare });
         if (!differences.length) {
             console.log(`suite identity holds against ${path.relative(REPO_ROOT, opts.compare)}`
                 + `${opts.renameMap ? ' through the declared rename map' : ''}`
@@ -316,6 +351,8 @@ function main() {
         if (reportDifferences(differences, path.relative(REPO_ROOT, opts.compare))) process.exitCode = 1;
         return;
     }
+
+    const map = pinWithSplits(collected, loadSplits(opts.splitMap || DEFAULT_SPLIT_MAP));
 
     // Escaped to pure ASCII on the way out. The titles are captured verbatim and
     // some of them carry characters the platform's prose rules keep out of
@@ -347,5 +384,5 @@ function main() {
 if (require.main === module) main();
 
 module.exports = {
-    buildMap, collect, mochaArgsFor, splitCommand, compare, expand, reportDifferences, NOT_RUN,
+    buildMap, pinWithSplits, collect, mochaArgsFor, splitCommand, compare, expand, reportDifferences, NOT_RUN,
 };

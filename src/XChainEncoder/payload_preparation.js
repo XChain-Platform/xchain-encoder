@@ -155,12 +155,14 @@ module.exports = {
     // A successful build's kept claims come back as a `reservation` receipt on the
     // result, which the caller hands to releaseReservation the moment it knows it
     // will not broadcast; see mintReservationTicket.
-    async createTransaction(...args){
+    async createTransaction(...args){ return this.createTransactionBy(Date.now() + this.createTxDeadlineMs, ...args) },
+
+    async createTransactionBy(deadlineAt, ...args){
         const callReservations = []
         callReservations.scope = currentReservationScope()
         let result
         try {
-            result = await this._buildTransaction(callReservations, ...args)
+            result = await this._buildTransaction(deadlineAt, callReservations, ...args)
         } catch (err) {
             this.releaseCallReservations(callReservations)
             throw err

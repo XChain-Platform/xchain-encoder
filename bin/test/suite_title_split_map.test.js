@@ -241,3 +241,16 @@ describe('bin/suite_title_map/split_map.js: reading the record off disk', () => 
         assert.deepStrictEqual(splitMap.validateSplits(record.example), []);
     });
 });
+
+describe('bin/suite-title-map.js: writing a pin through declared splits', () => {
+    it('pins a split under its parent as the union of every part', () => {
+        const raw = mapOf(FRESH);
+        const pin = require('../suite-title-map.js').pinWithSplits(raw, SPLIT);
+        const files = pin.scripts.test.files;
+
+        assert.deepStrictEqual(pin.titleSets[files[OLD]], OLD_TITLES);
+        assert.strictEqual(Object.hasOwn(files, ORDERS), false);
+        assert.strictEqual(Object.hasOwn(files, STAKES), false);
+        assert.deepStrictEqual(pin.titleSets[files[OTHER]], ['other one']);
+    });
+});

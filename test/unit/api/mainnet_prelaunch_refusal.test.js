@@ -26,7 +26,7 @@ let built, address, controller, savedEnv, realNow
 function setup (network, clock = BEFORE) {
   const encoder = makeEncoder(network)
   built = 0
-  encoder.createTransaction = async () => {
+  encoder.createTransactionBy = async () => {
     built++
     return { psbt: { toHex: () => 'aa' } }
   }

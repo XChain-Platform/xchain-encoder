@@ -71,13 +71,21 @@ async function probeNodeTier(connector) {
 function classifyTracker(encoder, status) {
     const freshness = classifyTrackerFreshness(status, encoder.maxUtxoTrackerLagBlocks)
     const refusal = classifyRemoteSync(encoder.trackerProfile, status, encoder.maxUtxoTrackerLagBlocks)
+    let trackerUnreadyCause = 'none'
+    if (refusal?.code === 'UTXO_TRACKER_SYNC_MISSING') trackerUnreadyCause = 'sync_signal_missing'
+    else if (freshness.halted) trackerUnreadyCause = 'halted'
+    else if (freshness.overLag) trackerUnreadyCause = 'behind_lag'
+    else if (freshness.behindNode) trackerUnreadyCause = 'ahead_of_node'
+    else if (!freshness.syncedClaimed) trackerUnreadyCause = 'not_synced'
+    else if (!freshness.mempoolReady) trackerUnreadyCause = 'mempool_not_ready'
     return {
         tracker_reachable: true,
         tracker_synced: freshness.syncedClaimed && refusal === null,
         tracker_lag: freshness.lag,
         tracker_halted: freshness.halted,
         tracker_mempool_ready: freshness.mempoolReady,
-        tracker_rate_limited: false
+        tracker_rate_limited: false,
+        tracker_unready_cause: trackerUnreadyCause
     }
 }
 
@@ -126,7 +134,8 @@ function createTrackerFailureLog({ log, now, intervalMs = TRACKER_FAILURE_LOG_IN
 // UTXO tracker and returns its reachability / sync state. Fields:
 // tracker_reachable (bool), tracker_synced (bool), tracker_lag (number|null),
 // tracker_halted (bool), tracker_mempool_ready (bool),
-// tracker_rate_limited (bool, context only), maintenance (object|null).
+// tracker_rate_limited (bool, context only), tracker_unready_cause (closed
+// string enum), maintenance (object|null).
 //
 // maintenance is the operator's DECLARED scheduled-outage window (see
 // src/server/maintenance_window.js), carried alongside the readiness fields and never
@@ -201,11 +210,14 @@ async function getServeReadiness() {
     // explains a tracker that is deliberately down, so it must survive the
     // catch below rather than depend on the probe it annotates.
     const maintenance = await readMaintenanceWindow()
-    let tracker = { tracker_reachable: false, tracker_synced: false, tracker_lag: null, tracker_halted: false, tracker_mempool_ready: false, tracker_rate_limited: false }
+    let tracker = { tracker_reachable: false, tracker_synced: false, tracker_lag: null, tracker_halted: false, tracker_mempool_ready: false, tracker_rate_limited: false, tracker_unready_cause: 'unreachable' }
     const read = await readTrackerStatus()
     // An unreachable tracker leaves the fields at their defaults.
     if (read.ok) tracker = classifyTracker(encoder, read.status)
-    else tracker.tracker_rate_limited = read.rateLimited
+    else if (read.rateLimited) {
+        tracker.tracker_rate_limited = true
+        tracker.tracker_unready_cause = 'rate_limited'
+    }
     const { node_tier_mismatch, node_tier_checked } = await nodeTier
     return { ...tracker, node_tier_mismatch, node_tier_checked, maintenance }
 }

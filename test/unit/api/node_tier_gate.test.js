@@ -30,8 +30,8 @@ function testnetEncoderOn (chain) {
   encoder.connector.assertNodeTier = assertNodeTier
   encoder.connector.getFeePerKilobyte = async () => { entered.push('fee'); return 0.00001 }
   encoder.connector.sendRawTransaction = async () => { entered.push('broadcast'); return 'ab'.repeat(32) }
-  const build = encoder.createTransaction.bind(encoder)
-  encoder.createTransaction = (...a) => { entered.push('build'); return build(...a) }
+  const build = encoder.createTransactionBy.bind(encoder)
+  encoder.createTransactionBy = (...a) => { entered.push('build'); return build(...a) }
   const cancel = encoder.createEnvelopeCancelTransaction.bind(encoder)
   encoder.createEnvelopeCancelTransaction = (...a) => { entered.push('cancel'); return cancel(...a) }
   return { encoder, entered }

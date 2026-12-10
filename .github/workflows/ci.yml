@@ -74,6 +74,10 @@ jobs:
         working-directory: xchain-encoder
         run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
+      - name: Bin test suites
+        working-directory: xchain-encoder
+        run: npm run ci:bin
+
       - name: Envelope recognition gate equals the decoder copy (hard)
         working-directory: xchain-encoder
         env:

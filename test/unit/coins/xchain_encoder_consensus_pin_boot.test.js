@@ -27,8 +27,8 @@ describe('XChainEncoder consensus-pin boot guard', function(){
     beforeEach(function(){ original = coins.verifyConsensusPin; });
     afterEach(function(){ coins.verifyConsensusPin = original; });
 
-    function build(){
-        return new XChainEncoder('bitcoin-regtest', 'http://127.0.0.1', 18443, 'u', 'p', 'http://127.0.0.1', 4000);
+    function build(network = 'bitcoin-regtest'){
+        return new XChainEncoder(network, 'http://127.0.0.1', 18443, 'u', 'p', 'http://127.0.0.1', 4000);
     }
 
     it('verifies the vendored bundle at construction, with the net portion of the network key', function(){
@@ -45,5 +45,20 @@ describe('XChainEncoder consensus-pin boot guard', function(){
 
     it('the real check passes for the bundle actually vendored here', function(){
         assert.doesNotThrow(build);
+    });
+
+    it('the real mainnet check accepts the bundle actually vendored here', function(){
+        assert.doesNotThrow(function(){ build('bitcoin-mainnet'); });
+    });
+
+    it('the real mainnet check refuses a tampered vendored coin file', function(){
+        const bundled = require('../../../src/coins/BTC.js');
+        const firstBlock = bundled.networks.mainnet.firstBlock;
+        try {
+            bundled.networks.mainnet.firstBlock += 1;
+            assert.throws(function(){ build('bitcoin-mainnet'); }, /CONSENSUS CONFIG PIN MISMATCH for BTC\/mainnet/);
+        } finally {
+            bundled.networks.mainnet.firstBlock = firstBlock;
+        }
     });
 });

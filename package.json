@@ -1,7 +1,7 @@
 {
   "name": "xchain-encoder",
   "description": "xchain-encoder encodes XChain Platform ACTION commands into blockchain transactions.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -44,11 +44,12 @@
     "test:regtest": "mocha --timeout 0 --require ./test/prepare_regtest.test.js",
     "coverage": "c8 --all --reporter=text --reporter=html --include 'src/**/*.js' mocha --timeout 10000 --require ./test/setup/index.js 'test/unit/**/*.test.js' --exit",
     "coverage:check": "c8 --all --check-coverage --lines 95.1 --statements 95.1 --branches 87.1 --functions 94.1 --reporter=text-summary --include 'src/**/*.js' mocha --timeout 10000 --require ./test/setup/index.js 'test/unit/**/*.test.js' --exit",
-    "ci": "npx mocha --timeout 10000 --require ./test/setup/index.js 'test/unit/**/*.test.js' --recursive --exit && npm run ci:security && npm run ci:regression && npm run ci:e2e && npm run ci:conformance",
+    "ci": "npx mocha --timeout 10000 --require ./test/setup/index.js 'test/unit/**/*.test.js' --recursive --exit && npm run ci:security && npm run ci:regression && npm run ci:e2e && npm run ci:conformance && npm run ci:bin",
     "ci:security": "npx mocha --timeout 30000 'test/security/**/*.test.js' --recursive --exit",
     "ci:regression": "npx mocha --timeout 30000 'test/regression/**/*.test.js' --recursive --exit",
     "ci:e2e": "npx mocha --timeout 30000 'test/e2e/**/*.test.js' --recursive --exit",
     "ci:conformance": "npx mocha --timeout 30000 'test/conformance/**/*.test.js' --recursive --exit",
+    "ci:bin": "mocha --no-config --timeout 20000 --exit 'bin/test/**/*.test.js'",
     "ci:full": "bash bin/ci-full.sh",
     "test:unit": "npx mocha --timeout 10000 --require ./test/setup/index.js 'test/unit/**/*.test.js'",
     "test:integration": "npx mocha --timeout 30000 'test/integration/**/*.test.js'",
