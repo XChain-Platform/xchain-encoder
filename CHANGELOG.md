@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- The encoder mirrors the canonical disabled DOGE mainnet envelope recognition gates.
+## [1.0.2] - 2026-12-10
 
+### Fixed
+
+- The encoder mirrors the canonical disabled DOGE mainnet envelope recognition gates.
 
 ## [1.0.1] - 2026-12-06
 
