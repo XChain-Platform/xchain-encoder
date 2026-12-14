@@ -83,10 +83,10 @@ describe('Custom Output Boundaries', () => {
       )
 
       const changeOutput = result.psbt.txOutputs.reduce(
-        (max, o) => o.value > max.value ? o : max, { value: 0 }
+        (max, o) => o.value > max.value ? o : max, { value: 0n }
       )
       // change = 100000000 - 50000 - 10000 (fee)
-      assert.strictEqual(changeOutput.value, 100000000 - 50000 - 10000)
+      assert.strictEqual(changeOutput.value, 100000000n - 50000n - 10000n)
     })
   })
 })
@@ -112,9 +112,9 @@ describe('Custom Output Boundaries', () => {
       // Total custom outputs = 10 * 100000 = 1000000
       // change = 100000000 - 1000000 - 10000 = 98990000
       const changeOutput = result.psbt.txOutputs.reduce(
-        (max, o) => o.value > max.value ? o : max, { value: 0 }
+        (max, o) => o.value > max.value ? o : max, { value: 0n }
       )
-      assert.strictEqual(changeOutput.value, 98990000)
+      assert.strictEqual(changeOutput.value, 98990000n)
     })
 
     it('each custom output adds 43 bytes to estimated tx size', async () => {
@@ -139,9 +139,9 @@ describe('Custom Output Boundaries', () => {
         null, null, null, true, 100000
       )
 
-      const feeWith = 100000000 - 10 * 546 - resultWithOutputs.psbt.txOutputs
-        .reduce((max, o) => o.value > max.value ? o : max, { value: 0 }).value
-      const feeWithout = 100000000 - resultWithout.psbt.txOutputs
+      const feeWith = 100000000n - 10n * 546n - resultWithOutputs.psbt.txOutputs
+        .reduce((max, o) => o.value > max.value ? o : max, { value: 0n }).value
+      const feeWithout = 100000000n - resultWithout.psbt.txOutputs
         .find(o => o.value > 0).value
 
       assert.ok(feeWith > feeWithout,

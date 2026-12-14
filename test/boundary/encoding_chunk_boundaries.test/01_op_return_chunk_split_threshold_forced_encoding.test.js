@@ -62,9 +62,11 @@ describe('Encoding Chunk Boundaries: Full Pipeline', () => {
         null, null, null, true, 0.00001
       )
 
-      const opReturnOutputs = result.psbt.txOutputs.filter(o => o.value === 0)
+      const opReturnOutputs = result.psbt.txOutputs.filter(o => o.value === 0n)
       assert.strictEqual(opReturnOutputs.length, 1,
         '75-char data (compiled=76) fits in one 76-byte chunk + 4 magic = 80')
+      assert.strictEqual(bitcoin.script.decompile(opReturnOutputs[0].script)[0],
+        bitcoin.opcodes.OP_RETURN, 'the zero-value output should be the OP_RETURN carrier')
     })
 
     // A transaction may carry at most one OP_RETURN output; Bitcoin Core

@@ -171,7 +171,7 @@ describe('Change Address Boundaries', () => {
 
       const changeOutputs = result.psbt.txOutputs.filter(o => o.value > 0)
       assert.strictEqual(changeOutputs.length, 1)
-      assert.strictEqual(changeOutputs[0].value, BTC_DUST + 1)
+      assert.strictEqual(changeOutputs[0].value, BigInt(BTC_DUST + 1))
     })
   })
 })

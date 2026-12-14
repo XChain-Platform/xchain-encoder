@@ -166,6 +166,23 @@
       "singleInstanceGuard orphaned break mutex identity @regression still refuses a live mutex owner whose identity cannot be read",
       "singleInstanceGuard orphaned break mutex identity @regression still refuses a mutex whose live owner identity matches"
     ],
+    "0c252d2c552b2a67": [
+      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) feePerKb parameter bypasses broken getFeePerKilobyte",
+      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) getFeePerKilobyte failure propagates when feePerKb not provided",
+      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) getTransactionHex failure propagates for legacy UTXO",
+      "Chaos Category A: Network & Dependency Failures A-2: Coin daemon returns invalid JSON (502 HTML) SyntaxError from JSON parse propagates",
+      "Chaos Category A: Network & Dependency Failures A-3: Coin daemon RPC error (node still loading) RPC error from getFeePerKilobyte propagates",
+      "Chaos Category A: Network & Dependency Failures A-3: Coin daemon RPC error (node still loading) RPC error from getTransactionHex propagates for legacy UTXO",
+      "Chaos Category A: Network & Dependency Failures A-4: UTXO tracker unreachable refuses with a typed UTXO_TRACKER_ERROR, not the raw ECONNREFUSED, when utxos=[]",
+      "Chaos Category A: Network & Dependency Failures A-4: UTXO tracker unreachable refuses with a typed UTXO_TRACKER_ERROR, not the raw ECONNREFUSED, when utxos=null",
+      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5a: tracker returns null \u2192 throws about no utxos",
+      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5b: tracker returns {} (no utxos key) \u2192 throws",
+      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5c: tracker returns { utxos: null } \u2192 throws",
+      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5d: tracker returns { utxos: \"not-an-array\" } \u2192 throws",
+      "Chaos Category A: Network & Dependency Failures A-6: Intermittent RPC failures first call succeeds, second call fails (alternating pattern)",
+      "Chaos Category A: Network & Dependency Failures A-7: Slow RPC responses 150ms delay on getFeePerKilobyte still completes",
+      "Chaos Category A: Network & Dependency Failures A-7: Slow RPC responses 150ms delay on getTransactionHex (legacy UTXO) still completes"
+    ],
     "0c5deea0cdab64b5": [
       "BlockchainConnector.getUnconfirmedAncestorPackage() @regression @tier1 counts a shared ancestor once when two inputs both descend from it",
       "BlockchainConnector.getUnconfirmedAncestorPackage() @regression @tier1 dedupes repeated input txids before it asks the node",
@@ -1804,6 +1821,20 @@
       "REG-18: chained sends reserve caller-supplied inputs @regression the measured shape: a second send re-supplying the spent input is refused, not rebuilt",
       "REG-18: chained sends reserve caller-supplied inputs @regression three chained sends over a fresh view each produce three DISTINCT transactions"
     ],
+    "98e8b009e81bb83f": [
+      "Fee Calculation Boundaries explicit fee parameter explicit fee=0 is refused below the relay minimum",
+      "Fee Calculation Boundaries explicit fee parameter explicit fee=1 is refused below the relay minimum",
+      "Fee Calculation Boundaries explicit fee parameter fee=10000 sets estimatedFee=10000 regardless of tx size",
+      "Fee Calculation Boundaries fee exceeding total inputs 1-sat UTXO with a relay-valid fee throws INSUFFICIENT_FUNDS",
+      "Fee Calculation Boundaries fee exceeding total inputs multiple small UTXOs all exhausted, still insufficient, throws INSUFFICIENT_FUNDS",
+      "Fee Calculation Boundaries feePerKb = 0 \u2192 refused; the node estimate floors to dustAmount BTC: fee floors to 546 sats",
+      "Fee Calculation Boundaries feePerKb = 0 \u2192 refused; the node estimate floors to dustAmount DOGE: fee floors to 100000 sats (Dogecoin high dust threshold)",
+      "Fee Calculation Boundaries feePerKb = 0 \u2192 refused; the node estimate floors to dustAmount LTC: fee floors to 5460 sats",
+      "Fee Calculation Boundaries fractional fee precision fractional fee resolves to a whole base unit",
+      "Fee Calculation Boundaries maxFeeRateKb caps feePerBytes feePerKb below cap \u2192 cap has no effect",
+      "Fee Calculation Boundaries maxFeeRateKb caps feePerBytes high feePerKb with cap produces lower fee than without cap",
+      "Fee Calculation Boundaries negative feePerKb \u2192 refused as a non-positive rate negative feePerKb does not produce negative fee"
+    ],
     "990dee7527465c8e": [
       "XChainEncoder reveal: p2shHash must be the id of p2shHex accepts an uppercase p2shHash that names the same funding tx",
       "XChainEncoder reveal: p2shHash must be the id of p2shHex rejects a P2SH reveal whose p2shHash is not the funding tx id",
@@ -1895,20 +1926,6 @@
       "Category A: ACTION Payload Encoding Fidelity All ACTION types: basic OP_RETURN encoding SWAP action string survives encoding round-trip",
       "Category A: ACTION Payload Encoding Fidelity All ACTION types: basic OP_RETURN encoding SWEEP action string survives encoding round-trip",
       "Category A: ACTION Payload Encoding Fidelity data + rawData dual parameter both data and rawData are preserved in encoding"
-    ],
-    "9b8952359e2bdfd4": [
-      "Fee Calculation Boundaries explicit fee parameter explicit fee=0 is refused below the relay minimum",
-      "Fee Calculation Boundaries explicit fee parameter explicit fee=1 is refused below the relay minimum",
-      "Fee Calculation Boundaries explicit fee parameter fee=10000 sets estimatedFee=10000 regardless of tx size",
-      "Fee Calculation Boundaries fee exceeding total inputs 1-sat UTXO with a relay-valid fee throws INSUFFICIENT_FUNDS",
-      "Fee Calculation Boundaries fee exceeding total inputs multiple small UTXOs all exhausted, still insufficient, throws INSUFFICIENT_FUNDS",
-      "Fee Calculation Boundaries feePerKb = 0 \u2192 floored to dustAmount BTC: fee floors to 546 sats",
-      "Fee Calculation Boundaries feePerKb = 0 \u2192 floored to dustAmount DOGE: fee floors to 100000 sats (Dogecoin high dust threshold)",
-      "Fee Calculation Boundaries feePerKb = 0 \u2192 floored to dustAmount LTC: fee floors to 5460 sats",
-      "Fee Calculation Boundaries fractional fee precision fractional fee resolves to a whole base unit",
-      "Fee Calculation Boundaries maxFeeRateKb caps feePerBytes feePerKb below cap \u2192 cap has no effect",
-      "Fee Calculation Boundaries maxFeeRateKb caps feePerBytes high feePerKb with cap produces lower fee than without cap",
-      "Fee Calculation Boundaries negative feePerKb \u2192 refused below the relay minimum negative feePerKb does not produce negative fee"
     ],
     "9bc7bffa0b71b13d": [
       "estimate_fee with a warm non-regtest connector and the coin node down keeps an answered estimatesmartfee error on the testnet relay fallback",
@@ -2689,23 +2706,6 @@
       "Category C: Obfuscation Round-Trip C-4: TXID sensitivity same ACTION with different TXIDs produces different obfuscated output",
       "Category C: Obfuscation Round-Trip C-5: UTXO sorting preserves obfuscation key derivation deobfuscation with wrong TXID produces garbage",
       "Category C: Obfuscation Round-Trip C-5: UTXO sorting preserves obfuscation key derivation obfuscation uses largest UTXO txid regardless of input order"
-    ],
-    "d23d7c5b635a6794": [
-      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) feePerKb parameter bypasses broken getFeePerKilobyte",
-      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) getFeePerKilobyte failure propagates when feePerKb not provided",
-      "Chaos Category A: Network & Dependency Failures A-1: Coin daemon unreachable (ECONNREFUSED) getTransactionHex failure propagates for legacy UTXO",
-      "Chaos Category A: Network & Dependency Failures A-2: Coin daemon returns invalid JSON (502 HTML) SyntaxError from JSON parse propagates",
-      "Chaos Category A: Network & Dependency Failures A-3: Coin daemon RPC error (node still loading) RPC error from getFeePerKilobyte propagates",
-      "Chaos Category A: Network & Dependency Failures A-3: Coin daemon RPC error (node still loading) RPC error from getTransactionHex propagates for legacy UTXO",
-      "Chaos Category A: Network & Dependency Failures A-4: UTXO tracker unreachable propagates ECONNREFUSED when utxos=[]",
-      "Chaos Category A: Network & Dependency Failures A-4: UTXO tracker unreachable propagates ECONNREFUSED when utxos=null",
-      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5a: tracker returns null \u2192 throws about no utxos",
-      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5b: tracker returns {} (no utxos key) \u2192 throws",
-      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5c: tracker returns { utxos: null } \u2192 throws",
-      "Chaos Category A: Network & Dependency Failures A-5: UTXO tracker malformed responses A-5d: tracker returns { utxos: \"not-an-array\" } \u2192 throws",
-      "Chaos Category A: Network & Dependency Failures A-6: Intermittent RPC failures first call succeeds, second call fails (alternating pattern)",
-      "Chaos Category A: Network & Dependency Failures A-7: Slow RPC responses 150ms delay on getFeePerKilobyte still completes",
-      "Chaos Category A: Network & Dependency Failures A-7: Slow RPC responses 150ms delay on getTransactionHex (legacy UTXO) still completes"
     ],
     "d487932ac997cf1e": [
       "prev-out value check: legacy exact amounts builds on a matching value, and the fee math uses that exact amount",
@@ -3562,7 +3562,7 @@
         "test/boundary/encoding_chunk_boundaries.test/07_forced_encoding_override.test.js": "2a2db054ce1a2706",
         "test/boundary/encoding_chunk_boundaries.test/08_single_op_return_policy_enforcement_always_fail_closed.test.js": "7a323908028c1835",
         "test/boundary/encoding_chunk_boundaries.test/09_p2sh_p2wsh_compiled_chunk_size_ceiling.test.js": "c547ad41237f5f7b",
-        "test/boundary/fee_calculation_boundaries.test.js": "9b8952359e2bdfd4",
+        "test/boundary/fee_calculation_boundaries.test.js": "98e8b009e81bb83f",
         "test/boundary/obfuscation_boundaries.test.js": "cd6d34bba928b35b",
         "test/boundary/txsize_estimator_boundaries.test.js": "b2c94f7368f553aa",
         "test/boundary/utxo_value_boundaries.test.js": "b08835d106268b2a"
@@ -3576,7 +3576,7 @@
         "test/chaos/arithmetic_state.test.js": "dc974e6bd1abb882",
         "test/chaos/input_corruption.test.js": "1c5c9824a2732293",
         "test/chaos/library_failures.test.js": "156289203491c9e5",
-        "test/chaos/network_failures.test.js": "d23d7c5b635a6794",
+        "test/chaos/network_failures.test.js": "0c252d2c552b2a67",
         "test/chaos/resource_exhaustion.test.js": "56b53ed53845ff32"
       }
     },

@@ -27,6 +27,16 @@ const { delay } = require('../helpers/timing')
 
 const NETWORK = 'dogecoin-regtest'
 const ADDRESS = getTestAddress(NETWORK)
+// Base units/kB, above the node relay minimum the stub connector reports.
+const RELAY_CLEARING_FEE_PER_KB = 2000
+
+function isTypedTrackerOutage (err) {
+  assert.strictEqual(err.name, 'OperationalError')
+  assert.strictEqual(err.xchainCode, 'UTXO_TRACKER_ERROR')
+  assert.strictEqual(err.message, 'UTXO tracker unavailable')
+  assert.doesNotMatch(err.message, /ECONNREFUSED|127\.0\.0\.1|3001/)
+  return true
+}
 
 describe('Chaos Category A: Network & Dependency Failures', () => {
 
@@ -82,7 +92,7 @@ describe('Chaos Category A: Network & Dependency Failures', () => {
       const result = await encoder.createTransaction(
         [utxo], ADDRESS, null,
         actions.makeSend().data, null, null, false, null, ADDRESS,
-        null, null, null, true, 0.00001
+        null, null, null, true, RELAY_CLEARING_FEE_PER_KB
       )
       assert.ok(result.psbt)
     })
@@ -152,8 +162,10 @@ describe('Chaos Category A: Network & Dependency Failures', () => {
 })
 
 describe('Chaos Category A: Network & Dependency Failures', () => {
+  // A transport failure surfaces as the typed tracker error with a fixed
+  // message, so the tracker's host:port and the raw errno never reach a caller.
   describe('A-4: UTXO tracker unreachable', () => {
-    it('propagates ECONNREFUSED when utxos=null', async () => {
+    it('refuses with a typed UTXO_TRACKER_ERROR, not the raw ECONNREFUSED, when utxos=null', async () => {
       const encoder = makeEncoder(NETWORK)
 
       encoder.utxoTrackerConnector.getUtxosFromAddress = async () => {
@@ -166,11 +178,11 @@ describe('Chaos Category A: Network & Dependency Failures', () => {
           actions.makeSend().data, null, 10000, false, null, ADDRESS,
           null, null, null, true, 0.00001
         ),
-        /ECONNREFUSED/
+        isTypedTrackerOutage
       )
     })
 
-    it('propagates ECONNREFUSED when utxos=[]', async () => {
+    it('refuses with a typed UTXO_TRACKER_ERROR, not the raw ECONNREFUSED, when utxos=[]', async () => {
       const encoder = makeEncoder(NETWORK)
 
       encoder.utxoTrackerConnector.getUtxosFromAddress = async () => {
@@ -183,7 +195,7 @@ describe('Chaos Category A: Network & Dependency Failures', () => {
           actions.makeSend().data, null, 10000, false, null, ADDRESS,
           null, null, null, true, 0.00001
         ),
-        /ECONNREFUSED/
+        isTypedTrackerOutage
       )
     })
   })

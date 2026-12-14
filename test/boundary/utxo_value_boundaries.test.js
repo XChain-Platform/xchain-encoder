@@ -92,7 +92,7 @@ describe('UTXO Value Boundaries', () => {
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      assert.strictEqual(changeOutput.value, 1000000 - 10000,
+      assert.strictEqual(changeOutput.value, 1000000n - 10000n,
         'string "1000000" should be parsed correctly')
     })
 
@@ -172,14 +172,14 @@ describe('UTXO Value Boundaries', () => {
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      assert.strictEqual(changeOutput.value, maxBtcSats - 10000)
+      assert.strictEqual(changeOutput.value, BigInt(maxBtcSats) - 10000n)
     })
 
     it('value = MAX_SAFE_INTEGER builds exact change above the library Satoshi type cap', async () => {
       // Before large-value support landed, bitcoinjs-lib's Satoshi type check
       // (21M BTC cap) rejected this; the applyBufferutilsPatch relaxes it to
-      // the u64 wire ceiling because DOGE has no supply cap. The value itself
-      // is still Number-exact.
+      // the u64 wire ceiling because DOGE has no supply cap. The input is still
+      // Number-exact, and the change is compared as the BigInt the PSBT carries.
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = makeUtxo(NETWORK, TXID_A, 0, Number.MAX_SAFE_INTEGER)
@@ -190,7 +190,7 @@ describe('UTXO Value Boundaries', () => {
         null, null, null, true, 0.00001
       )
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      assert.strictEqual(changeOutput.value, Number.MAX_SAFE_INTEGER - 10000)
+      assert.strictEqual(changeOutput.value, BigInt(Number.MAX_SAFE_INTEGER) - 10000n)
     })
 
     it('full-precision string value above MAX_SAFE_INTEGER builds exact BigInt change (DOGE consolidation)', async () => {
