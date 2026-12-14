@@ -50,6 +50,13 @@ const NETWORK = 'dogecoin-regtest'
 function standardUtxo (txid = TXID_A) {
   return makeUtxo(NETWORK, txid, 0, 100000000)
 }
+
+// The data outputs are found by script, not by value: every authored DOGE
+// output sits at the 0.01 DOGE soft-dust floor, which is not dustAmount.
+function isBareMultisig (output) {
+  const parts = bitcoin.script.decompile(output.script)
+  return parts[parts.length - 1] === bitcoin.opcodes.OP_CHECKMULTISIG
+}
 describe('Encoding Chunk Boundaries: Full Pipeline', () => {
   describe('MULTISIGN encoding boundaries', () => {
     // MULTISIGN chunk capacity = MULTISIGN_SIZE(69) - 4(magic) - 5(overhead) = 60
@@ -77,9 +84,10 @@ describe('Encoding Chunk Boundaries: Full Pipeline', () => {
       )
 
       assert.strictEqual(result.encoding, 'MULTISIGN')
-      const msOutputs = result.psbt.txOutputs.filter(o =>
-        o.value === encoder.dustAmount)
+      const msOutputs = result.psbt.txOutputs.filter(isBareMultisig)
       assert.strictEqual(msOutputs.length, 1, 'should have 1 multisig output')
+      assert.strictEqual(msOutputs[0].value, BigInt(encoder.outputFloor),
+        'the MULTISIGN output carries the coin output floor')
     })
   })
 })
@@ -104,9 +112,12 @@ describe('Encoding Chunk Boundaries: Full Pipeline', () => {
         null, null, PUBKEY_BUF.toString('hex'), true, 0.00001
       )
 
-      const msOutputs = result.psbt.txOutputs.filter(o =>
-        o.value === encoder.dustAmount)
+      const msOutputs = result.psbt.txOutputs.filter(isBareMultisig)
       assert.strictEqual(msOutputs.length, 2, 'should have exactly 2 multisig outputs')
+      for (const out of msOutputs) {
+        assert.strictEqual(out.value, BigInt(encoder.outputFloor),
+          'each MULTISIGN output carries the coin output floor')
+      }
 
       // Each emitted MULTISIGN output's script must decompile to full 33-byte
       // pubkey pushes for both data halves (the point of the zero-pad fix).

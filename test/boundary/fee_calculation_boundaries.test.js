@@ -41,64 +41,59 @@ const BTC_DUST = 546
 const LTC_DUST = 5460
 const DOGE_DUST = 100000
 
+// A zero or negative rate is a caller error at the library boundary, the same
+// refusal the API validator gives, so it never reaches the fee arithmetic.
+function isNonPositiveRateRefusal (err) {
+  return err instanceof RangeError &&
+         err.invalidParams === true &&
+         /feePerKb must be positive/.test(err.message)
+}
+
+// Pins the refusal of a zero rate, then returns the fee of the same build with
+// no rate, where the node estimate is floored to the network's dust amount.
+async function nodeEstimateFeeAfterZeroRateRefusal (network) {
+  const encoder = makeEncoder(network)
+  const address = getTestAddress(network)
+  const utxo = makeUtxo(network, TXID_A, 0, 100000000)
+
+  const build = (feePerKb) => encoder.createTransaction(
+    [utxo], address, null,
+    'SEND|0|X|1|a', null, null, false, null, address,
+    null, null, null, true, feePerKb
+  )
+
+  await assert.rejects(build(0), isNonPositiveRateRefusal)
+
+  const result = await build(null)
+  const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
+  return 100000000n - changeOutput.value
+}
+
 describe('Fee Calculation Boundaries', () => {
 
-  describe('feePerKb = 0 → floored to dustAmount', () => {
+  describe('feePerKb = 0 → refused; the node estimate floors to dustAmount', () => {
     it('BTC: fee floors to 546 sats', async () => {
-      const encoder = makeEncoder(NETWORK)
-      const address = getTestAddress(NETWORK)
-      const utxo = makeUtxo(NETWORK, TXID_A, 0, 100000000)
-
-      const result = await encoder.createTransaction(
-        [utxo], address, null,
-        'SEND|0|X|1|a', null, null, false, null, address,
-        null, null, null, true, 0 // feePerKb = 0
-      )
-
-      const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      assert.strictEqual(impliedFee, BTC_DUST,
+      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal(NETWORK)
+      assert.strictEqual(impliedFee, BigInt(BTC_DUST),
         `fee should be floored to dustAmount (${BTC_DUST}), got ${impliedFee}`)
     })
 
     it('LTC: fee floors to 5460 sats', async () => {
-      const encoder = makeEncoder('litecoin-regtest')
-      const address = getTestAddress('litecoin-regtest')
-      const utxo = makeUtxo('litecoin-regtest', TXID_A, 0, 100000000)
-
-      const result = await encoder.createTransaction(
-        [utxo], address, null,
-        'SEND|0|X|1|a', null, null, false, null, address,
-        null, null, null, true, 0
-      )
-
-      const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      assert.strictEqual(impliedFee, LTC_DUST,
+      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal('litecoin-regtest')
+      assert.strictEqual(impliedFee, BigInt(LTC_DUST),
         `LTC fee should be floored to ${LTC_DUST}, got ${impliedFee}`)
     })
 
     it('DOGE: fee floors to 100000 sats (Dogecoin high dust threshold)', async () => {
-      const encoder = makeEncoder('dogecoin-regtest')
-      const address = getTestAddress('dogecoin-regtest')
-      const utxo = makeUtxo('dogecoin-regtest', TXID_A, 0, 100000000)
-
-      const result = await encoder.createTransaction(
-        [utxo], address, null,
-        'SEND|0|X|1|a', null, null, false, null, address,
-        null, null, null, true, 0
-      )
-
-      const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      assert.strictEqual(impliedFee, DOGE_DUST,
+      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal('dogecoin-regtest')
+      assert.strictEqual(impliedFee, BigInt(DOGE_DUST),
         `DOGE fee should be floored to ${DOGE_DUST}, got ${impliedFee}`)
     })
   })
 })
 
 describe('Fee Calculation Boundaries', () => {
-  describe('negative feePerKb → refused below the relay minimum', () => {
+  describe('negative feePerKb → refused as a non-positive rate', () => {
     it('negative feePerKb does not produce negative fee', async () => {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
@@ -110,8 +105,7 @@ describe('Fee Calculation Boundaries', () => {
           'SEND|0|X|1|a', null, null, false, null, address,
           null, null, null, true, -0.001 // negative feePerKb
         ),
-        (err) => err instanceof RangeError &&
-                 /below the node relay minimum/.test(err.message)
+        isNonPositiveRateRefusal
       )
     })
   })
@@ -213,11 +207,14 @@ describe('Fee Calculation Boundaries', () => {
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      // Fee should be an integer (feeForVsize rounds the fraction up)
-      assert.strictEqual(impliedFee, Math.trunc(impliedFee),
+      const impliedFee = 100000000n - changeOutput.value
+      // The PSBT carries whole base units as BigInt, so a fractional fee that
+      // was not rounded (feeForVsize rounds it up) could not be represented.
+      assert.strictEqual(typeof changeOutput.value, 'bigint',
         'fee should be an integer')
-      assert.ok(impliedFee >= BTC_DUST, 'fee should be at least dust')
+      assert.ok(impliedFee >= BigInt(BTC_DUST), 'fee should be at least dust')
+      // At this rate the dust floor binds, so the fee is exactly the floor.
+      assert.strictEqual(impliedFee, BigInt(BTC_DUST))
     })
   })
 })
@@ -284,7 +281,7 @@ describe('Fee Calculation Boundaries', () => {
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      assert.strictEqual(changeOutput.value, 100000000 - 10000)
+      assert.strictEqual(changeOutput.value, 100000000n - 10000n)
     })
 
     for (const explicitFee of [0, 1]) {
