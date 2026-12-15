@@ -135,8 +135,8 @@ describe('CryptoNetworks', () => {
 describe('CryptoNetworks', () => {
 
   describe('.getFirstBlock()', () => {
-    it('returns 950000 for bitcoin-mainnet', () => {
-      assert.strictEqual(CryptoNetworks.getFirstBlock('bitcoin-mainnet'), 950000)
+    it('returns 980200 for bitcoin-mainnet', () => {
+      assert.strictEqual(CryptoNetworks.getFirstBlock('bitcoin-mainnet'), 980200)
     })
 
     it('returns 149700 for bitcoin-testnet', () => {
@@ -151,8 +151,8 @@ describe('CryptoNetworks', () => {
       assert.strictEqual(CryptoNetworks.getFirstBlock('litecoin-testnet'), 4862500)
     })
 
-    it('returns 6240000 for dogecoin-mainnet', () => {
-      assert.strictEqual(CryptoNetworks.getFirstBlock('dogecoin-mainnet'), 6240000)
+    it('returns 6498500 for dogecoin-mainnet', () => {
+      assert.strictEqual(CryptoNetworks.getFirstBlock('dogecoin-mainnet'), 6498500)
     })
 
     it('returns 67847500 for dogecoin-testnet', () => {
