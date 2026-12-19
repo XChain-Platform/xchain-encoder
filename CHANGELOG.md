@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-19
+
+### Fixed
+
+- Admit prelaunch Taproot reveals by binding them to the commit funder.
+
 ## [1.0.4] - 2026-12-15
 
 ### Changed
