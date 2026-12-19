@@ -21,7 +21,6 @@
 
 const bitcoin = require('bitcoinjs-lib')
 const XChainEncoder  = require('../XChainEncoder');
-const { encoderCoin, firstInputSource } = require('../common/prelaunch_input_source')
 const validator = require('../common/validator')
 const { HEX_64_RE } = require('../common/validator/constants')
 const { upstreamErrorMessage, nodeReasonCode, logErrorOnce, isTransportError } = require('../common/error_sanitize')
@@ -36,6 +35,7 @@ const logger = getLogger();
 const { psbtToBoundedHex } = require('./psbt_response')
 const { withBuildResources } = require('../server/request_resources')
 const { awaitTierByDeadline } = require('./tier_deadline')
+const { assertPrelaunchAdmitted } = require('./prelaunch_admission')
 
 // Each builder closes one group of methods over the encoder (and, for fees,
 // the network name); the factory composes the groups into one controller. The
@@ -174,8 +174,7 @@ return {
                     params.encoding, params.change, params.p2shHash, params.p2shHex,
                     params.compressedPubKey, params.unconfirmed, params.feePerKb, params.dust,
                     params.feeQuote, params.attachPrevTx, params.compress, params.options)
-                const selectedSource = firstInputSource(psbt && psbt.psbt, encoder)
-                config.assertNotMainnetPrelaunch(encoder, params, selectedSource, encoderCoin(encoder))
+                await assertPrelaunchAdmitted(encoder, params, psbt && psbt.psbt, deadlineAt)
                 psbt["psbt"] = psbtToBoundedHex(psbt["psbt"], 'psbt')
                 // TAPROOT envelope: one call returns the {commit, reveal} pair;
                 // the caller signs both and broadcasts commit then reveal.
