@@ -581,6 +581,24 @@
       "EvmAdapter (pre-work stub) normalizes the chain key and validates it at construction",
       "EvmAdapter (pre-work stub) surfaces THE L2 TRAP guard per chain"
     ],
+    "2c93c97a65be21f4": [
+      "mainnet prelaunch reveal admission by commit funder admits a DOGE P2SH chunk reveal whose commit a listed seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2PKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2SH-P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder refuses a DOGE P2SH chunk reveal whose commit an unlisted address funded",
+      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded DOGE chunk reveal whose carrier key does not control the funder",
+      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded envelope reveal whose leaf key does not control the funder",
+      "mainnet prelaunch reveal admission by commit funder refuses a two-step envelope reveal whose commit an unlisted address funded",
+      "mainnet prelaunch reveal admission fails closed names no funder when the stated commit is not the one input 0 spends",
+      "mainnet prelaunch reveal admission fails closed refuses a DOGE chunk reveal when the funding lookup fails",
+      "mainnet prelaunch reveal admission fails closed refuses a reveal when the funding lookup outlasts the build deadline",
+      "mainnet prelaunch reveal admission fails closed refuses an envelope reveal while the funding lookup fails, then admits the same reveal",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a reveal under the operator override without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a testnet reveal from an unlisted funder without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a validator action reveal from an unlisted funder without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone refuses an ordinary build from an unlisted source with no lookup beyond its own input"
+    ],
     "2dd7e128b3fa1284": [
       "E2E-5: UTXO, Fee, and Change Integration E2E-5.13: Custom outputs coexist with ACTION custom output value deducted from change"
     ],
@@ -3307,8 +3325,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 233,
-      "titleCount": 1738,
+      "fileCount": 234,
+      "titleCount": 1754,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
         "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
@@ -3404,6 +3422,7 @@
         "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
         "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
+        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "2c93c97a65be21f4",
         "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
@@ -3699,8 +3718,8 @@
       }
     },
     "test:unit": {
-      "fileCount": 233,
-      "titleCount": 1738,
+      "fileCount": 234,
+      "titleCount": 1754,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
         "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
@@ -3796,6 +3815,7 @@
         "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
         "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
+        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "2c93c97a65be21f4",
         "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
