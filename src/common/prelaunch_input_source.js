@@ -44,4 +44,73 @@ function firstInputSource (psbt, encoder) {
     }
 }
 
-module.exports = { encoderCoin, firstInputSource }
+// Read the key hash a chunk carrier script checks, in the one layout payload_encodings.js compiles.
+function chunkKeyHashes (redeemScript) {
+    const ops = bitcoin.script.decompile(redeemScript) || []
+    const o = bitcoin.opcodes
+    const tail = [o.OP_DROP, o.OP_DUP, o.OP_HASH160, null, o.OP_EQUALVERIFY, o.OP_CHECKSIG]
+    if (ops.length !== 7 || typeof ops[0] === 'number' || typeof ops[4] === 'number' || ops[4].length !== 20) return []
+    return tail.every((op, i) => op === null || ops[i + 1] === op) ? [Buffer.from(ops[4])] : []
+}
+
+// Read the x-only key an envelope leaf checks and hash it under both parities, as the decoder does.
+function envelopeKeyHashes (leafScript) {
+    const ops = bitcoin.script.decompile(leafScript) || []
+    const key = ops[ops.length - 2]
+    if (ops[ops.length - 1] !== bitcoin.opcodes.OP_CHECKSIG || !(key instanceof Uint8Array) || key.length !== 32) return []
+    return [0x02, 0x03].map(parity => Buffer.from(bitcoin.crypto.hash160(Buffer.concat([Buffer.from([parity]), key]))))
+}
+
+// Name what input 0 reveals: the bytes of the commit it spends and the key hashes that can sign for it.
+// Anything but a P2SH chunk or a two-step envelope leaf is not a reveal and yields null.
+function revealOfInput (psbtInput, params) {
+    if (psbtInput.redeemScript && psbtInput.nonWitnessUtxo) {
+        return {
+            commitHex: Buffer.from(psbtInput.nonWitnessUtxo).toString('hex'),
+            keyHashes: chunkKeyHashes(psbtInput.redeemScript)
+        }
+    }
+    const commitHex = params.options && params.options.envelopeCommitHex
+    if (commitHex && psbtInput.tapLeafScript) {
+        return { commitHex, keyHashes: envelopeKeyHashes(psbtInput.tapLeafScript[0].script) }
+    }
+    return null
+}
+
+// Read the key hash a funding output pays: P2PKH, P2WPKH, or P2SH-P2WPKH through the commit input that spent it.
+function fundingKeyHash (script, commitInput) {
+    if (script.length === 25 && script.subarray(0, 3).toString('hex') === '76a914' &&
+        script.subarray(23).toString('hex') === '88ac') return script.subarray(3, 23)
+    if (script.length === 22 && script[0] === 0x00 && script[1] === 0x14) return script.subarray(2)
+    const nested = Buffer.from(commitInput.script)
+    if (script.length !== 23 || nested.length !== 23 || nested.subarray(0, 3).toString('hex') !== '160014') return null
+    const spent = bitcoin.payments.p2sh({ redeem: { output: nested.subarray(1) } }).output
+    return script.equals(spent) ? nested.subarray(3) : null
+}
+
+// Name the address that funded the commit a reveal spends, as the decoder attributes it: the output the
+// commit's input 0 spends, only when the reveal's own key controls it. Null means no such funder was proved.
+async function commitFunder (psbt, encoder, params) {
+    try {
+        const { hash } = psbt.txInputs[0]
+        const reveal = revealOfInput(psbt.data.inputs[0], params)
+        if (!reveal || reveal.keyHashes.length === 0) return null
+        const wireFormat = coins.WIRE_FORMAT[encoderCoin(encoder)]
+        const commitTxid = Buffer.from(hash).reverse().toString('hex')
+        const commit = parsePreviousTransaction(reveal.commitHex, wireFormat, commitTxid).tx
+        // Hold the caller's commit bytes to the transaction this input really spends.
+        if (commit.getId() !== commitTxid) return null
+        const commitInput = commit.ins[0]
+        const fundingTxid = Buffer.from(commitInput.hash).reverse().toString('hex')
+        const funding = parsePreviousTransaction(
+            await encoder.connector.getTransactionHex(fundingTxid), wireFormat, fundingTxid).tx
+        const script = Buffer.from(funding.outs[commitInput.index].script)
+        const keyHash = fundingKeyHash(script, commitInput)
+        if (!keyHash || !reveal.keyHashes.some(candidate => candidate.equals(keyHash))) return null
+        return bitcoin.address.fromOutputScript(script, encoder.network)
+    } catch (err) {
+        return null
+    }
+}
+
+module.exports = { encoderCoin, firstInputSource, commitFunder }
