@@ -78,6 +78,16 @@ function validateCreateTxOptions(options) {
             throw new ParamTypeError('options.envelopeCommitHex must be an even-length hex string')
         }
     }
+    if (options.envelopeDust !== undefined) {
+        if (options.envelopeCommitHex === undefined) {
+            throw new ParamTypeError('options.envelopeDust is only valid with options.envelopeCommitHex')
+        }
+        const envelopeDust = validateDust(options.envelopeDust, 'options.envelopeDust')
+        if (envelopeDust === null) {
+            throw new ParamTypeError('options.envelopeDust must be a valid integer')
+        }
+        options.envelopeDust = envelopeDust
+    }
     return options
 }
 
@@ -228,8 +238,9 @@ function validateEncodingRequirements(encoding, compressedPubKey, p2shHash, pubk
         throw new ParamTypeError('TAPROOT encoding does not use the p2shHash reveal flow; one create_tx call returns the commit and reveal PSBTs together')
     }
 
-    if (options && (options.twoStepEnvelope !== undefined || options.envelopeCommitHex !== undefined) && encoding !== 'TAPROOT') {
-        throw new ParamTypeError('options.twoStepEnvelope and options.envelopeCommitHex are only valid with TAPROOT encoding')
+    if (options && (options.twoStepEnvelope !== undefined || options.envelopeCommitHex !== undefined ||
+        options.envelopeDust !== undefined) && encoding !== 'TAPROOT') {
+        throw new ParamTypeError('options.twoStepEnvelope, options.envelopeCommitHex and options.envelopeDust are only valid with TAPROOT encoding')
     }
 
     // docs/openrpc.json marks pubkey required:true. A missing pubkey otherwise

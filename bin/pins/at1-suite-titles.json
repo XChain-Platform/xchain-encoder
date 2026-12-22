@@ -381,6 +381,18 @@
       "health() publishes one closed tracker unready cause @regression reports sync_signal_missing for remote sync signal missing",
       "health() publishes one closed tracker unready cause @regression reports unreachable for unreachable"
     ],
+    "18b8140125c162fb": [
+      "reservation scope isolation @security bounds one client share without evicting its live reservations",
+      "reservation scope isolation @security fails open with a warning when the global reservation map is full",
+      "reservation scope isolation @security gives caller-supplied inputs a smaller reservation share",
+      "reservation scope isolation @security keeps a caller claim unverified after its parent transaction lookup",
+      "reservation scope isolation @security keeps an envelope-cancel claim private to the client that built it",
+      "reservation scope isolation @security keeps forty attached-parent scopes below the reduced global cap",
+      "reservation scope isolation @security keeps forty greedy caller-supplied scopes from refusing another client",
+      "reservation scope isolation @security lets another client build from the same public outpoint while preserving same-client blocking",
+      "reservation scope isolation @security refuses one client past its live reservation cap without affecting another client",
+      "reservation scope isolation @security releases only the scoped claim named by a ticket"
+    ],
     "1a362ab39ee459fd": [
       "Category E: Custom Outputs (COINPAY Integration) E-1: Custom outputs added with correct address and value includes both custom outputs in PSBT",
       "Category E: Custom Outputs (COINPAY Integration) E-2: Custom outputs affect change calculation custom output value is deducted from change",
@@ -501,17 +513,6 @@
       "serve readiness logs a refused tracker read logs one warn line naming the 429 across several probes inside the TTL",
       "serve readiness logs a refused tracker read still answers when the log sink throws"
     ],
-    "27e24996d31ce20e": [
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) a payload at exactly the ceiling builds a reveal within MAX_STANDARD_TX_WEIGHT (\u00a74)",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) applies the per-encoding \u00a74 ceiling: over ENVELOPE_MAX_PAYLOAD rejects, over 8192 passes",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) emits customOutputs on the COMMIT (fee-destination outputs ride the commit, \u00a73.5)",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) pads the reveal over the LTC stripped-size floor and prefunds the pad (\u00a73.5)",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) propagates RBF to both transactions of the pair",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses TAPROOT on DOGE with the P2WSH gate error shape (\u00a73.6)",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses non-segwit commit inputs (\u00a73.5, fail closed)",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses the p2shHash reveal flow for TAPROOT",
-      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) returns {commit psbt, revealPsbt, envelope} with the commit output at vout 0"
-    ],
     "2883f0e9d248552e": [
       "sanitizeRpcError() credential scrub scrubs HTTP 401 with a string body",
       "sanitizeRpcError() credential scrub scrubs HTTP 500 with a -28 JSON-RPC body",
@@ -580,24 +581,6 @@
       "EvmAdapter (pre-work stub) leaves every tx-building surface as a loud not-implemented stub",
       "EvmAdapter (pre-work stub) normalizes the chain key and validates it at construction",
       "EvmAdapter (pre-work stub) surfaces THE L2 TRAP guard per chain"
-    ],
-    "2c93c97a65be21f4": [
-      "mainnet prelaunch reveal admission by commit funder admits a DOGE P2SH chunk reveal whose commit a listed seed source funded",
-      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2PKH seed source funded",
-      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2SH-P2WPKH seed source funded",
-      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2WPKH seed source funded",
-      "mainnet prelaunch reveal admission by commit funder refuses a DOGE P2SH chunk reveal whose commit an unlisted address funded",
-      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded DOGE chunk reveal whose carrier key does not control the funder",
-      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded envelope reveal whose leaf key does not control the funder",
-      "mainnet prelaunch reveal admission by commit funder refuses a two-step envelope reveal whose commit an unlisted address funded",
-      "mainnet prelaunch reveal admission fails closed names no funder when the stated commit is not the one input 0 spends",
-      "mainnet prelaunch reveal admission fails closed refuses a DOGE chunk reveal when the funding lookup fails",
-      "mainnet prelaunch reveal admission fails closed refuses a reveal when the funding lookup outlasts the build deadline",
-      "mainnet prelaunch reveal admission fails closed refuses an envelope reveal while the funding lookup fails, then admits the same reveal",
-      "mainnet prelaunch reveal admission leaves other builds alone builds a reveal under the operator override without looking the funder up",
-      "mainnet prelaunch reveal admission leaves other builds alone builds a testnet reveal from an unlisted funder without looking the funder up",
-      "mainnet prelaunch reveal admission leaves other builds alone builds a validator action reveal from an unlisted funder without looking the funder up",
-      "mainnet prelaunch reveal admission leaves other builds alone refuses an ordinary build from an unlisted source with no lookup beyond its own input"
     ],
     "2dd7e128b3fa1284": [
       "E2E-5: UTXO, Fee, and Change Integration E2E-5.13: Custom outputs coexist with ACTION custom output value deducted from change"
@@ -817,14 +800,6 @@
       "XChainEncoder.createTransaction() - feeQuote injection does not add feeQuote when amount is 0",
       "XChainEncoder.createTransaction() - feeQuote injection does not add feeQuote when feeQuote has no address"
     ],
-    "4498c030666a1756": [
-      "input selection targets the floored fee an unfundable spend names the fee the build needs and the fee that was requested",
-      "input selection targets the floored fee btc caller rate 1 sat/vB: a spend the two inputs fund builds with both",
-      "input selection targets the floored fee btc explicit fee under the dust floor: a spend the two inputs fund builds with both",
-      "input selection targets the floored fee doge caller rate at the relay floor: a spend the two inputs fund builds with both",
-      "input selection targets the floored fee ltc caller rate 1 lit/vB: a spend the two inputs fund builds with both",
-      "input selection targets the floored fee ltc node estimate of 2 lit/vB: a spend the two inputs fund builds with both"
-    ],
     "4526c9e9c70c2999": [
       "Custom Output Boundaries custom output value exceeding inputs total custom output > UTXO throws INSUFFICIENT_FUNDS",
       "Custom Output Boundaries custom output with value=0 value=0 output is rejected as a non-positive custom output",
@@ -842,6 +817,16 @@
       "Encoding Chunk Boundaries: Full Pipeline P2SH chunk-split threshold 473-char data (compiled=476) \u2192 1 P2SH output (exactly fits)",
       "Encoding Chunk Boundaries: Full Pipeline P2SH chunk-split threshold 474-char data (compiled=477) \u2192 2 P2SH outputs (first overflow)",
       "Encoding Chunk Boundaries: Full Pipeline P2SH chunk-split threshold P2SH data integrity: 475-char data reassembles from tx2 redeemScripts"
+    ],
+    "4a1a35fb0c6e7bf8": [
+      "input selection targets the floored fee a node-rate fee raised to the floor does not claim the caller requested it",
+      "input selection targets the floored fee an explicit fee raised to the dust floor is reported with both amounts",
+      "input selection targets the floored fee an unfundable spend names the fee the build needs and the fee that was requested",
+      "input selection targets the floored fee btc caller rate 1 sat/vB: a spend the two inputs fund builds with both",
+      "input selection targets the floored fee btc explicit fee under the dust floor: a spend the two inputs fund builds with both",
+      "input selection targets the floored fee doge caller rate at the relay floor: a spend the two inputs fund builds with both",
+      "input selection targets the floored fee ltc caller rate 1 lit/vB: a spend the two inputs fund builds with both",
+      "input selection targets the floored fee ltc node estimate of 2 lit/vB: a spend the two inputs fund builds with both"
     ],
     "4a88b66dc7f07157": [
       "XChainEncoder.prepareData() MULTISIGN encoding multiple chunks for data exceeding limit",
@@ -904,6 +889,27 @@
     ],
     "4e788c4ec94c6c63": [
       "Encoder input validator MAX_FEE_SATOSHIS is pinned at 21,000 BTC in satoshis, not 21M BTC"
+    ],
+    "4ee8e7094e547655": [
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits accepts the two-step option keys while still refusing unknown option keys",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds and finalizes a P2PKH-funded commit and reveal with source attribution at input 0",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds and finalizes a P2SH-P2WPKH-funded commit and reveal with source attribution at input 0",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds the reveal when the node fee estimate changes after commit signing",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits prefunds and emits the two-step reveal change at a raised operator output floor",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits refuses an unsigned envelopeCommitHex",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports a commit outpoint held by an envelope cancel with the reveal reason and data",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports a commit outpoint held by an ordinary input claim without naming a reveal or cancel holder",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports a real commit dust-floor raise without repeating it on the reveal",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports the reserved envelope commit outpoint with its own reason and data",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits returns the applied dust in default and custom envelope records",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits warns without refusing when larger reveal dust reduces the reveal fee",
+      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits warns without refusing when reveal dust differs from the caller-provided commit dust",
+      "XChainEncoder TAPROOT two-step reveal binds the signed commit value keeps the signed commit fee when the node estimate falls after commit signing",
+      "XChainEncoder TAPROOT two-step reveal binds the signed commit value keeps the signed commit fee when the node estimate rises after commit signing",
+      "XChainEncoder TAPROOT two-step reveal binds the signed commit value refuses a commit output too small to fund a relayable reveal",
+      "XChainEncoder TAPROOT two-step reveal binds the signed commit value returns commit value above the burn ceiling as reveal change instead of miner fee",
+      "XChainEncoder TAPROOT two-step reveal binds the signed commit value reveals a commit whose reveal fee was raised by the package prefund",
+      "XChainEncoder TAPROOT two-step reveal refuses a commit value a Number cannot hold refuses a signed commit whose envelope output carries more than 2^53-1 satoshis"
     ],
     "4f79a402f81e163a": [
       "reservation release on throw @regression INPUT_SELECTION_RACE: the retry it asks for succeeds inside the TTL",
@@ -1143,6 +1149,18 @@
       "create_tx and health() reach the same verdict on the same tracker @regression agrees on: orphaned view",
       "create_tx and health() reach the same verdict on the same tracker @regression agrees on: tracker de-asserts synced",
       "create_tx and health() reach the same verdict on the same tracker @regression reports the halt and the mempool state alongside the verdict"
+    ],
+    "60112c1bbdb0d3ad": [
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) a payload at exactly the ceiling builds a reveal within MAX_STANDARD_TX_WEIGHT (\u00a74)",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) applies the per-encoding \u00a74 ceiling: over ENVELOPE_MAX_PAYLOAD rejects, over 8192 passes",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) emits customOutputs on the COMMIT (fee-destination outputs ride the commit, \u00a73.5)",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) pads the reveal over the LTC stripped-size floor and prefunds the pad (\u00a73.5)",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) propagates RBF to both transactions of the pair",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses TAPROOT on DOGE with the P2WSH gate error shape (\u00a73.6)",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses non-segwit commit inputs (\u00a73.5, fail closed)",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) refuses the p2shHash reveal flow for TAPROOT",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) returns the applied dust in the one-call envelope record",
+      "XChainEncoder TAPROOT envelope createTransaction pair construction (\u00a73.5/\u00a76) returns {commit psbt, revealPsbt, envelope} with the commit output at vout 0"
     ],
     "6022684cb0a63437": [
       "encoder rate-limit refusal logger: burst tail flush a refusal long after a flushed burst logs a count of 1 over one window, not the idle gap",
@@ -1420,6 +1438,13 @@
       "XChainEncoder multi-chunk P2WSH reveal headroom litecoin-regtest 600-byte payload: the reveal returns change at or above the output floor",
       "XChainEncoder multi-chunk P2WSH reveal headroom litecoin-regtest 600-byte payload: the reveal still pays its target rate on its signed size"
     ],
+    "76408f8989f86bad": [
+      "XChainEncoder TAPROOT native fee placement does not create a native-fee output when custom outputs are null",
+      "XChainEncoder TAPROOT native fee placement keeps AUTO off TAPROOT when a caller payment is present",
+      "XChainEncoder TAPROOT native fee placement puts the native-fee output on the commit transaction",
+      "XChainEncoder TAPROOT native fee placement refuses an oversized AUTO payment instead of placing it on TAPROOT",
+      "XChainEncoder TAPROOT native fee placement refuses explicit TAPROOT caller payments before building a commit"
+    ],
     "76410d2234a85853": [
       "minimal-op canonicalization guards (empty-data shape flag-day scoped) empty-data shapes remain intentionally supported (flag-day scoped) does NOT reject empty data-only (payment-only / no-ACTION tx)",
       "minimal-op canonicalization guards (empty-data shape flag-day scoped) empty-data shapes remain intentionally supported (flag-day scoped) does NOT reject the deliberately-supported rawData-only shape",
@@ -1667,6 +1692,22 @@
       "reveal builds do not reserve funding candidates marks both reveal shapes as skipping funding selection",
       "reveal builds do not reserve funding candidates orders string-valued UTXOs numerically"
     ],
+    "849c2056ca5d16b5": [
+      "XChainEncoder package-aware fee sizing @regression @tier1 MAX_CPFP_UPLIFT_SAT=0 turns package sizing off entirely",
+      "XChainEncoder package-aware fee sizing @regression @tier1 clamps the uplift at MAX_CPFP_UPLIFT_SAT and warns that the package stays under target",
+      "XChainEncoder package-aware fee sizing @regression @tier1 clamps the uplift to the fee-rate cap rather than blowing through it",
+      "XChainEncoder package-aware fee sizing @regression @tier1 counts a shared ancestor once by handing the node every unconfirmed input txid",
+      "XChainEncoder package-aware fee sizing @regression @tier1 degrades when the connector has no package method at all",
+      "XChainEncoder package-aware fee sizing @regression @tier1 does not lower the fee when the ancestors already pay well above the target",
+      "XChainEncoder package-aware fee sizing @regression @tier1 falls back to the per-transaction fee when the ancestor lookup fails",
+      "XChainEncoder package-aware fee sizing @regression @tier1 keeps the ancestor uplift warning alongside a rawData-only advisory",
+      "XChainEncoder package-aware fee sizing @regression @tier1 leaves the fee untouched when every input is confirmed, and never asks the node",
+      "XChainEncoder package-aware fee sizing @regression @tier1 lifts the fee so a cheap ancestor package clears the target rate",
+      "XChainEncoder package-aware fee sizing @regression @tier1 never spends more than the inputs hold",
+      "XChainEncoder package-aware fee sizing @regression @tier1 never throws when the ancestor lookup itself throws",
+      "XChainEncoder package-aware fee sizing @regression @tier1 reports an unchanged explicit fee without a raise warning for confirmed inputs",
+      "XChainEncoder package-aware fee sizing @regression @tier1 reports the charged fee and ancestor uplift when an explicit fee is raised"
+    ],
     "84d5e56a7525d421": [
       "outputless reveal leg diagnostics P2SH refuses a reveal whose value output leaves less than the relay fee",
       "outputless reveal leg diagnostics P2SH reports observed amounts when a higher reveal rate consumes the sweep",
@@ -1712,19 +1753,6 @@
       "prev-tx memo per build: segwit attachPrevTx embeds the same parent bytes in every input",
       "prev-tx memo per build: segwit attachPrevTx fetches a shared parent once, however many inputs spend it",
       "prev-tx memo per build: segwit attachPrevTx still refuses a wrong stated value on a later input of the same parent"
-    ],
-    "8b96a6f9f68661f9": [
-      "XChainEncoder package-aware fee sizing @regression @tier1 MAX_CPFP_UPLIFT_SAT=0 turns package sizing off entirely",
-      "XChainEncoder package-aware fee sizing @regression @tier1 clamps the uplift at MAX_CPFP_UPLIFT_SAT and warns that the package stays under target",
-      "XChainEncoder package-aware fee sizing @regression @tier1 clamps the uplift to the fee-rate cap rather than blowing through it",
-      "XChainEncoder package-aware fee sizing @regression @tier1 counts a shared ancestor once by handing the node every unconfirmed input txid",
-      "XChainEncoder package-aware fee sizing @regression @tier1 degrades when the connector has no package method at all",
-      "XChainEncoder package-aware fee sizing @regression @tier1 does not lower the fee when the ancestors already pay well above the target",
-      "XChainEncoder package-aware fee sizing @regression @tier1 falls back to the per-transaction fee when the ancestor lookup fails",
-      "XChainEncoder package-aware fee sizing @regression @tier1 leaves the fee untouched when every input is confirmed, and never asks the node",
-      "XChainEncoder package-aware fee sizing @regression @tier1 lifts the fee so a cheap ancestor package clears the target rate",
-      "XChainEncoder package-aware fee sizing @regression @tier1 never spends more than the inputs hold",
-      "XChainEncoder package-aware fee sizing @regression @tier1 never throws when the ancestor lookup itself throws"
     ],
     "8c32d904d7276991": [
       "Encoder input validator validateFeePerKb null/false pass; rejects non-finite and non-positive",
@@ -1811,23 +1839,6 @@
       "encoder API port resolution accepts a decimal port from 0 to 65535",
       "encoder API port resolution refuses a value that is not a whole port number",
       "encoder API port resolution uses the documented default when ENCODER_API_PORT is unset or empty"
-    ],
-    "94c18ef2f9cbf70d": [
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits accepts the two-step option keys while still refusing unknown option keys",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds and finalizes a P2PKH-funded commit and reveal with source attribution at input 0",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds and finalizes a P2SH-P2WPKH-funded commit and reveal with source attribution at input 0",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits builds the reveal when the node fee estimate changes after commit signing",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits prefunds and emits the two-step reveal change at a raised operator output floor",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits refuses an unsigned envelopeCommitHex",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports a commit outpoint held by an envelope cancel with the reveal reason and data",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports a commit outpoint held by an ordinary input claim without naming a reveal or cancel holder",
-      "XChainEncoder TAPROOT two-step envelope for non-native-segwit commits reports the reserved envelope commit outpoint with its own reason and data",
-      "XChainEncoder TAPROOT two-step reveal binds the signed commit value keeps the signed commit fee when the node estimate falls after commit signing",
-      "XChainEncoder TAPROOT two-step reveal binds the signed commit value keeps the signed commit fee when the node estimate rises after commit signing",
-      "XChainEncoder TAPROOT two-step reveal binds the signed commit value refuses a commit output too small to fund a relayable reveal",
-      "XChainEncoder TAPROOT two-step reveal binds the signed commit value returns commit value above the burn ceiling as reveal change instead of miner fee",
-      "XChainEncoder TAPROOT two-step reveal binds the signed commit value reveals a commit whose reveal fee was raised by the package prefund",
-      "XChainEncoder TAPROOT two-step reveal refuses a commit value a Number cannot hold refuses a signed commit whose envelope output carries more than 2^53-1 satoshis"
     ],
     "9716e0ba5467b267": [
       "REG-18: chained sends reserve caller-supplied inputs @regression a different transaction over an unreserved input is not mistaken for a duplicate",
@@ -1983,6 +1994,12 @@
     "9ec1bc0709d49362": [
       "encoder stress-sweep @regression E1: obfuscation key binds to the ACTUAL first input after a reservation skip OP_RETURN action decodes with ins[0].txid when the largest utxo was reserved",
       "encoder stress-sweep @regression E1: obfuscation key binds to the ACTUAL first input after a reservation skip caller-supplied UTXOs are unaffected: key binds to utxos[0] as before"
+    ],
+    "9ef10b39c2361da4": [
+      "claimless reveal retries P2SH returns the identical reveal again without a release ticket",
+      "claimless reveal retries P2WSH returns the identical reveal again without a release ticket",
+      "claimless reveal retries does not report a funding dust-floor raise on P2SH or P2WSH reveals",
+      "padded reveal burn-backstop advisory appends the tripwire message to caller-visible warnings"
     ],
     "9f193c2caff73160": [
       "XChainEncoder concurrent input selection two builds racing for the same outpoints: one succeeds with both, one is refused"
@@ -2171,6 +2188,15 @@
       "UTXO Value Boundaries string-typed UTXO values (parseInt coercion) \"1000000\" string value \u2192 treated as 1000000 sats correctly",
       "UTXO Value Boundaries unconfirmed filtering exhaustion all UTXOs mempool + unconfirmed=false \u2192 falls to UtxoTracker"
     ],
+    "b11ecf8d76d5fe1b": [
+      "create_tx fee reporting measures a single transaction from selected inputs minus outputs",
+      "create_tx fee reporting names both amounts in the dust floor warning and both prefund amounts",
+      "create_tx fee reporting names the requested fee, uplift and ancestor package in the ancestor warning",
+      "create_tx fee reporting omits the requested fee from the ancestor warning when none was supplied",
+      "create_tx fee reporting refuses an impossible negative miner fee",
+      "create_tx fee reporting uses reveal-leg funding for P2SH and P2WSH results",
+      "create_tx fee reporting uses the signed commit output for a two-step TAPROOT reveal"
+    ],
     "b2c94f7368f553aa": [
       "TxSizeEstimator Boundaries conservative fallback in pipeline missing UTXO data uses 350-byte fallback \u2192 fee includes input estimate",
       "TxSizeEstimator Boundaries estimateInputSize unknown script type returns 350-byte fallback for unrecognized script",
@@ -2183,11 +2209,6 @@
       "TxSizeEstimator Boundaries estimateOpReturnOutput framing boundaries stays exact just past the varint inflection (253-byte data)",
       "TxSizeEstimator Boundaries estimateP2shInputWithRedeem returns 629 for 476-byte redeem script (max P2SH chunk)",
       "TxSizeEstimator Boundaries estimateP2shInputWithRedeem returns overhead (149) for 0-byte redeem script"
-    ],
-    "b309728710c12a5f": [
-      "claimless reveal retries P2SH returns the identical reveal again without a release ticket",
-      "claimless reveal retries P2WSH returns the identical reveal again without a release ticket",
-      "padded reveal burn-backstop advisory appends the tripwire message to caller-visible warnings"
     ],
     "b35bd4199facec7a": [
       "XChainEncoder.isSegwitUTXO() returns false for P2PKH",
@@ -2346,6 +2367,31 @@
     ],
     "bb903d583344a390": [
       "XChainEncoder.createTransaction() UTXO deduplication removes duplicate UTXOs with same txid+vout"
+    ],
+    "bbbc1d6e538d38c6": [
+      "mainnet prelaunch reveal admission by commit funder admits a DOGE P2SH chunk reveal whose commit a listed seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a P2WSH chunk reveal whose commit a P2PKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a P2WSH chunk reveal whose commit a P2SH-P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a P2WSH chunk reveal whose commit a P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2PKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2SH-P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder admits a two-step envelope reveal whose commit a P2WPKH seed source funded",
+      "mainnet prelaunch reveal admission by commit funder refuses a DOGE P2SH chunk reveal whose commit an unlisted address funded",
+      "mainnet prelaunch reveal admission by commit funder refuses a P2WSH chunk reveal whose commit an unlisted address funded",
+      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded DOGE chunk reveal whose carrier key does not control the funder",
+      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded P2WSH chunk reveal whose carrier key does not control the funder",
+      "mainnet prelaunch reveal admission by commit funder refuses a seed-funded envelope reveal whose leaf key does not control the funder",
+      "mainnet prelaunch reveal admission by commit funder refuses a two-step envelope reveal whose commit an unlisted address funded",
+      "mainnet prelaunch reveal admission fails closed names no funder when a P2WSH reveal states a different commit",
+      "mainnet prelaunch reveal admission fails closed names no funder when the stated commit is not the one input 0 spends",
+      "mainnet prelaunch reveal admission fails closed refuses a DOGE chunk reveal when the funding lookup fails",
+      "mainnet prelaunch reveal admission fails closed refuses a P2WSH chunk reveal when the funding lookup fails",
+      "mainnet prelaunch reveal admission fails closed refuses a reveal when the funding lookup outlasts the build deadline",
+      "mainnet prelaunch reveal admission fails closed refuses an envelope reveal while the funding lookup fails, then admits the same reveal",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a reveal under the operator override without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a testnet reveal from an unlisted funder without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone builds a validator action reveal from an unlisted funder without looking the funder up",
+      "mainnet prelaunch reveal admission leaves other builds alone refuses an ordinary build from an unlisted source with no lookup beyond its own input"
     ],
     "bc790c3c2a4760a1": [
       "envelope-cancel outpoint reservation @regression a failed retry leaves the outstanding cancel's reservation in place",
@@ -2650,10 +2696,6 @@
       "mainnet prelaunch seed source admission still admits the operator override from an unlisted source",
       "mainnet prelaunch seed source admission still admits validator actions from an unlisted source"
     ],
-    "cc54aa46235cfca0": [
-      "XChainEncoder TAPROOT native fee placement does not create a native-fee output when custom outputs are null",
-      "XChainEncoder TAPROOT native fee placement puts the native-fee output on the commit transaction"
-    ],
     "cc7754caab01c0b9": [
       "JSON body parser sits above the concurrency gates @regression holds no gate slot while a request body is still uploading",
       "JSON body parser sits below the key gate and the limiter @regression answers a wrong key 401 before parsing an unparseable body",
@@ -2803,13 +2845,6 @@
       "REG-08: api.js comment contract changes no executable source line in the comment rewrite",
       "REG-08: api.js comment contract keeps consecutive line-comment blocks to three lines",
       "REG-08: get_utxos application configuration wires the public application environment into its existing connector"
-    ],
-    "de638ed890bafa4b": [
-      "reservation scope isolation @security fails open with a warning when the global reservation map is full",
-      "reservation scope isolation @security keeps an envelope-cancel claim private to the client that built it",
-      "reservation scope isolation @security lets another client build from the same public outpoint while preserving same-client blocking",
-      "reservation scope isolation @security refuses one client past its live reservation cap without affecting another client",
-      "reservation scope isolation @security releases only the scoped claim named by a ticket"
     ],
     "df3f001bb98aacbf": [
       "UtxoTracker constructor accepts application configuration after connector construction",
@@ -3325,8 +3360,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 234,
-      "titleCount": 1754,
+      "fileCount": 235,
+      "titleCount": 1782,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
         "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
@@ -3336,6 +3371,7 @@
         "test/unit/XChainEncoder/fee_multiplier_constants.test.js": "43f9839e634fd7ab",
         "test/unit/XChainEncoder/fee_policy.test.js": "22d38d809454a83b",
         "test/unit/XChainEncoder/fee_rate_cap_sign_guard.test.js": "840b30c99abe79b8",
+        "test/unit/XChainEncoder/fee_reporting.test.js": "b11ecf8d76d5fe1b",
         "test/unit/XChainEncoder/fee_settlement_backstop_anchor.test.js": "f344b0aaa9c30f5f",
         "test/unit/XChainEncoder/genesis_pin_construction_order.test.js": "f3bd85f733b54a02",
         "test/unit/adapters/evm_adapter.test.js": "2c605d4ec40ce8e5",
@@ -3401,7 +3437,7 @@
         "test/unit/build/node_queries_unavailable.test.js": "ea69b222e699f89a",
         "test/unit/build/package_fee_sizing.test.js": "0c5deea0cdab64b5",
         "test/unit/build/package_fee_sizing.test/01_package_fee_uplift_satoshis.test.js": "051aa0f149569c03",
-        "test/unit/build/package_fee_sizing.test/02_xchain_encoder_package_aware_fee_sizing.test.js": "8b96a6f9f68661f9",
+        "test/unit/build/package_fee_sizing.test/02_xchain_encoder_package_aware_fee_sizing.test.js": "849c2056ca5d16b5",
         "test/unit/build/package_fee_sizing.test/03_two_phase_reveal_package_prefund.test.js": "36b510de084f7f9e",
         "test/unit/build/package_fee_sizing.test/04_p2sh_two_phase_package_prefund.test.js": "6f8680c56c04f0ef",
         "test/unit/build/package_fee_sizing.test/05_p2sh_reveal_uplift_ceilings.test.js": "e491c755e12a2e11",
@@ -3422,7 +3458,7 @@
         "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
         "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
-        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "2c93c97a65be21f4",
+        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "bbbc1d6e538d38c6",
         "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
@@ -3475,13 +3511,13 @@
         "test/unit/server/single_instance_guard.test/04_stale_break_race.test.js": "20baad174b688d9f",
         "test/unit/server/single_instance_guard.test/05_orphan_break_mutex.test.js": "0a6db4158efadbc4",
         "test/unit/xchain_encoder/build_correctness.test/01_relay_floor_size_estimate.test.js": "61d96b51460a6591",
-        "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4498c030666a1756",
+        "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4a1a35fb0c6e7bf8",
         "test/unit/xchain_encoder/build_correctness.test/03_deterministic_order.test.js": "09319c2cb6e64dd7",
         "test/unit/xchain_encoder/build_correctness.test/04_p2wsh_reveal_pad_pricing.test.js": "e20711c424a0e00b",
         "test/unit/xchain_encoder/build_correctness.test/05_payment_dust_floor.test.js": "8ca0dd7fdcc4dc00",
         "test/unit/xchain_encoder/build_correctness.test/06_missing_confirmations.test.js": "7e10c19605f33fbd",
         "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "84895ba6bcb2b79b",
-        "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
+        "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "9ef10b39c2361da4",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
         "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
         "test/unit/xchain_encoder/envelope_recognition_gate.test.js": "e349cec537f9beb2",
@@ -3552,15 +3588,15 @@
         "test/unit/xchain_encoder/xchain_encoder_segwit_input_guard.test.js": "2aa020357e5b268b",
         "test/unit/xchain_encoder/xchain_encoder_soft_dust_floor.test.js": "ef95d11a5f979b57",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test.js": "357ca3318e99187c",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/01_create_transaction_pair_construction.test.js": "27e24996d31ce20e",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/01_create_transaction_pair_construction.test.js": "60112c1bbdb0d3ad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/02_sign_finalize_extract_round_trip.test.js": "880c961e264c0519",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/03_key_path_cancel_from_persisted_recovery_record.test.js": "5d81f4f865e00fad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/04_tx_size_estimator_envelope_sizing.test.js": "5086151532f51b80",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/05_key_path_cancel_suspension_count.test.js": "16b6105b0a4d877e",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/06_envelope_fee_safety.test.js": "ab02642f5b324e9a",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "cc54aa46235cfca0",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "76408f8989f86bad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/published_vectors.test.js": "331f46bf5c424942",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "94c18ef2f9cbf70d",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "4ee8e7094e547655",
         "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33"
       }
     },
@@ -3703,7 +3739,7 @@
     },
     "test:security": {
       "fileCount": 10,
-      "titleCount": 81,
+      "titleCount": 86,
       "files": {
         "test/security/concurrency_gate.test.js": "5c149d2d20812d9a",
         "test/security/concurrency_gate.test/01_resolve_limit.test.js": "5140a8874ea32fb0",
@@ -3714,12 +3750,12 @@
         "test/security/obfuscation_key.test.js": "7fbd6025650718a6",
         "test/security/payload_size.test.js": "f1872a85a8671d97",
         "test/security/rate_limit_log.test.js": "aa6df06a6ffcd257",
-        "test/security/reservation_scope_isolation.test.js": "de638ed890bafa4b"
+        "test/security/reservation_scope_isolation.test.js": "18b8140125c162fb"
       }
     },
     "test:unit": {
-      "fileCount": 234,
-      "titleCount": 1754,
+      "fileCount": 235,
+      "titleCount": 1782,
       "files": {
         "test/unit/XChainEncoder/build_transaction/first_input_key.test.js": "04aeb439e25ca4ed",
         "test/unit/XChainEncoder/build_transaction/library_fee_dust_guard.test.js": "35baed879bc88d44",
@@ -3729,6 +3765,7 @@
         "test/unit/XChainEncoder/fee_multiplier_constants.test.js": "43f9839e634fd7ab",
         "test/unit/XChainEncoder/fee_policy.test.js": "22d38d809454a83b",
         "test/unit/XChainEncoder/fee_rate_cap_sign_guard.test.js": "840b30c99abe79b8",
+        "test/unit/XChainEncoder/fee_reporting.test.js": "b11ecf8d76d5fe1b",
         "test/unit/XChainEncoder/fee_settlement_backstop_anchor.test.js": "f344b0aaa9c30f5f",
         "test/unit/XChainEncoder/genesis_pin_construction_order.test.js": "f3bd85f733b54a02",
         "test/unit/adapters/evm_adapter.test.js": "2c605d4ec40ce8e5",
@@ -3794,7 +3831,7 @@
         "test/unit/build/node_queries_unavailable.test.js": "ea69b222e699f89a",
         "test/unit/build/package_fee_sizing.test.js": "0c5deea0cdab64b5",
         "test/unit/build/package_fee_sizing.test/01_package_fee_uplift_satoshis.test.js": "051aa0f149569c03",
-        "test/unit/build/package_fee_sizing.test/02_xchain_encoder_package_aware_fee_sizing.test.js": "8b96a6f9f68661f9",
+        "test/unit/build/package_fee_sizing.test/02_xchain_encoder_package_aware_fee_sizing.test.js": "849c2056ca5d16b5",
         "test/unit/build/package_fee_sizing.test/03_two_phase_reveal_package_prefund.test.js": "36b510de084f7f9e",
         "test/unit/build/package_fee_sizing.test/04_p2sh_two_phase_package_prefund.test.js": "6f8680c56c04f0ef",
         "test/unit/build/package_fee_sizing.test/05_p2sh_reveal_uplift_ceilings.test.js": "e491c755e12a2e11",
@@ -3815,7 +3852,7 @@
         "test/unit/coins/coins_conformance.test.js": "5a73895fe802e9f7",
         "test/unit/coins/xchain_encoder_consensus_pin_boot.test.js": "e65334ebd7da5c87",
         "test/unit/common/error_sanitize.test.js": "5ada6f557b1a627b",
-        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "2c93c97a65be21f4",
+        "test/unit/common/mainnet_prelaunch_commit_funder.test.js": "bbbc1d6e538d38c6",
         "test/unit/common/mainnet_prelaunch_seed_source.test.js": "cc418e39209530eb",
         "test/unit/common/validator/action_manifest_conformance.test.js": "128129d7e17e2e21",
         "test/unit/common/validator/large_satoshi_amounts.test.js": "c512e0cbe2bc163a",
@@ -3868,13 +3905,13 @@
         "test/unit/server/single_instance_guard.test/04_stale_break_race.test.js": "20baad174b688d9f",
         "test/unit/server/single_instance_guard.test/05_orphan_break_mutex.test.js": "0a6db4158efadbc4",
         "test/unit/xchain_encoder/build_correctness.test/01_relay_floor_size_estimate.test.js": "61d96b51460a6591",
-        "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4498c030666a1756",
+        "test/unit/xchain_encoder/build_correctness.test/02_fee_floor_selection.test.js": "4a1a35fb0c6e7bf8",
         "test/unit/xchain_encoder/build_correctness.test/03_deterministic_order.test.js": "09319c2cb6e64dd7",
         "test/unit/xchain_encoder/build_correctness.test/04_p2wsh_reveal_pad_pricing.test.js": "e20711c424a0e00b",
         "test/unit/xchain_encoder/build_correctness.test/05_payment_dust_floor.test.js": "8ca0dd7fdcc4dc00",
         "test/unit/xchain_encoder/build_correctness.test/06_missing_confirmations.test.js": "7e10c19605f33fbd",
         "test/unit/xchain_encoder/build_correctness.test/07_reveal_input_candidates.test.js": "84895ba6bcb2b79b",
-        "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "b309728710c12a5f",
+        "test/unit/xchain_encoder/build_correctness.test/08_reveal_retry_and_advisory.test.js": "9ef10b39c2361da4",
         "test/unit/xchain_encoder/build_deadline.test/01_create_tx_build_deadline.test.js": "a45f8a96b0058de5",
         "test/unit/xchain_encoder/build_deadline.test/02_expired_entry_rejecting_step.test.js": "c240cb261194deca",
         "test/unit/xchain_encoder/envelope_recognition_gate.test.js": "e349cec537f9beb2",
@@ -3945,15 +3982,15 @@
         "test/unit/xchain_encoder/xchain_encoder_segwit_input_guard.test.js": "2aa020357e5b268b",
         "test/unit/xchain_encoder/xchain_encoder_soft_dust_floor.test.js": "ef95d11a5f979b57",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test.js": "357ca3318e99187c",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/01_create_transaction_pair_construction.test.js": "27e24996d31ce20e",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/01_create_transaction_pair_construction.test.js": "60112c1bbdb0d3ad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/02_sign_finalize_extract_round_trip.test.js": "880c961e264c0519",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/03_key_path_cancel_from_persisted_recovery_record.test.js": "5d81f4f865e00fad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/04_tx_size_estimator_envelope_sizing.test.js": "5086151532f51b80",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/05_key_path_cancel_suspension_count.test.js": "16b6105b0a4d877e",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/06_envelope_fee_safety.test.js": "ab02642f5b324e9a",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "cc54aa46235cfca0",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/native_fee_on_commit.test.js": "76408f8989f86bad",
         "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/published_vectors.test.js": "331f46bf5c424942",
-        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "94c18ef2f9cbf70d",
+        "test/unit/xchain_encoder/xchain_encoder_taproot_envelope.test/two_step_non_segwit_commit.test.js": "4ee8e7094e547655",
         "test/unit/xchain_encoder/xchain_encoder_utxo_dedup.test.js": "630d2a99378edc33"
       }
     }

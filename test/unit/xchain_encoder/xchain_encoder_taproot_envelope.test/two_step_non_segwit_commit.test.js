@@ -81,7 +81,8 @@ async function buildPair (kind, floorMultiplier, revealEstimate, commitSetup = {
     [utxo], source, null, `FILE|0|two-step-${kind}`, 'payload',
     commitSetup.fee || null, false, 'TAPROOT', source, null, null, PUBKEY_HEX
   ]
-  const commit = await encoder.createTransaction(...args, true, null, null, null, false, false, {
+  const commitDust = Object.prototype.hasOwnProperty.call(commitSetup, 'dust') ? commitSetup.dust : null
+  const commit = await encoder.createTransaction(...args, true, null, commitDust, null, false, false, {
     twoStepEnvelope: true
   })
   assert.strictEqual(commit.revealPsbt, undefined)
@@ -95,9 +96,11 @@ async function buildPair (kind, floorMultiplier, revealEstimate, commitSetup = {
   assert.notStrictEqual(commitTx.getId(), bitcoin.Transaction.fromHex(unsignedHex).getId())
 
   if (revealEstimate) setFeeEstimate(revealEstimate)
-  const reveal = await encoder.createTransaction(...args, true, null, null, null, false, false, {
-    envelopeCommitHex: commitTx.toHex()
-  })
+  const revealDust = Object.prototype.hasOwnProperty.call(commitSetup, 'revealDust')
+    ? commitSetup.revealDust : commitDust
+  const revealOptions = { envelopeCommitHex: commitTx.toHex() }
+  if (commitSetup.passEnvelopeDust) revealOptions.envelopeDust = commit.envelope.dust
+  const reveal = await encoder.createTransaction(...args, true, null, revealDust, null, false, false, revealOptions)
   assert.strictEqual(reveal.revealPsbt, undefined)
   assert.strictEqual(reveal.envelope.commitTxid, commitTx.getId())
   assert.strictEqual(Buffer.from(commitTx.ins[0].hash).reverse().toString('hex'), utxo.txid)
@@ -152,6 +155,56 @@ function registerBuildCases () {
     const { commit, reveal } = await buildPair('p2pkh', null, 0.0003, { estimate: 0.0001 })
     assert.strictEqual(reveal.envelope.commitValue, commit.envelope.commitValue)
   })
+
+  it('reports a real commit dust-floor raise without repeating it on the reveal', async function () {
+    const pair = await buildPair('p2pkh', null, null, { fee: 300 })
+    const commitWarning = (pair.commit.warnings || [])
+      .find(item => item.code === 'FEE_RAISED_TO_DUST_FLOOR')
+    assert.ok(commitWarning, 'the requested commit fee was raised to the floor')
+    assert.match(commitWarning.message, /from 300 to 546 base units/)
+    const revealFeeWarnings = (pair.reveal.warnings || [])
+      .filter(item => item.code.startsWith('FEE_RAISED_'))
+    assert.deepStrictEqual(revealFeeWarnings, [])
+    assert.strictEqual(pair.reveal.fee, paidRevealFee(pair.commitTx, pair.revealTx))
+  })
+}
+
+function registerDustCases () {
+  it('returns the applied dust in default and custom envelope records', async function () {
+    const defaultPair = await buildPair('p2pkh')
+    assert.strictEqual(defaultPair.commit.envelope.dust, defaultPair.encoder.outputFloor)
+    const customPair = await buildPair('p2pkh', null, null, { dust: 20000, passEnvelopeDust: true })
+    assert.strictEqual(customPair.commit.envelope.dust, 20000)
+    assert.strictEqual(customPair.reveal.envelope.dust, 20000)
+    assert.strictEqual(Number(customPair.revealTx.outs[0].value), 20000)
+    assert.strictEqual(paidRevealFee(customPair.commitTx, customPair.revealTx), customPair.commit.envelope.revealFee)
+    assert.strictEqual((customPair.reveal.warnings || [])
+      .some(item => item.code === 'ENVELOPE_DUST_MISMATCH'), false)
+  })
+
+  it('warns without refusing when reveal dust differs from the caller-provided commit dust', async function () {
+    const pair = await buildPair('p2pkh', null, null, {
+      dust: 20000, revealDust: null, passEnvelopeDust: true
+    })
+    const warning = (pair.reveal.warnings || []).find(item => item.code === 'ENVELOPE_DUST_MISMATCH')
+    assert.ok(warning)
+    assert.match(warning.message, /19454 satoshis becomes additional reveal miner fee/)
+    assert.strictEqual(pair.reveal.envelope.dust, pair.encoder.outputFloor)
+    assert.strictEqual(Number(pair.revealTx.outs[0].value), pair.encoder.outputFloor)
+    assert.strictEqual(paidRevealFee(pair.commitTx, pair.revealTx),
+      pair.commit.envelope.commitValue - pair.encoder.outputFloor)
+  })
+
+  it('warns without refusing when larger reveal dust reduces the reveal fee', async function () {
+    const pair = await buildPair('p2pkh', null, null, {
+      dust: 20000, revealDust: 20100, passEnvelopeDust: true, estimate: 0.0001
+    })
+    const warning = (pair.reveal.warnings || []).find(item => item.code === 'ENVELOPE_DUST_MISMATCH')
+    assert.ok(warning)
+    assert.match(warning.message, /reveal miner fee is reduced by 100 satoshis/)
+    assert.strictEqual(pair.reveal.envelope.dust, 20100)
+    assert.strictEqual(paidRevealFee(pair.commitTx, pair.revealTx), pair.commit.envelope.revealFee - 100)
+  })
 }
 
 function registerReservationCases () {
@@ -181,8 +234,8 @@ function registerReservationCases () {
     })
     assert.strictEqual(rebuilt.envelope.commitTxid, commitTx.getId())
     assert.strictEqual(encoder.releaseReservation(rebuilt.reservation.id).found, true)
-    // The same claim input selection takes for any create_tx that picks this
-    // output; the map stores only an expiry, so the state matches a real one.
+    // The same claim input selection takes for a same-client create_tx that picks
+    // this output; the map stores only an expiry, so the state matches a real one.
     encoder.claimOutpoint([], outpoint, Date.now())
     await assert.rejects(
       encoder.createTransaction(...args, true, null, null, null, false, false, {
@@ -238,6 +291,15 @@ function registerValidationCases () {
       compressedPubKey: PUBKEY_HEX
     }
     assert.doesNotThrow(() => validator.validateAll({ ...base, options: { twoStepEnvelope: true } }))
+    assert.doesNotThrow(() => validator.validateAll({ ...base,
+      options: { envelopeCommitHex: '00', envelopeDust: 20000 } }))
+    assert.throws(() => validator.validateAll({ ...base, options: { envelopeDust: 20000 } }),
+      /only valid with options.envelopeCommitHex/)
+    assert.throws(() => validator.validateAll({ ...base,
+      options: { envelopeCommitHex: '00', envelopeDust: null } }), /must be a valid integer/)
+    assert.throws(() => validator.validateAll({ ...base, encoding: 'P2WSH',
+      options: { envelopeCommitHex: '00', envelopeDust: 20000 } }),
+      /only valid with TAPROOT/)
     assert.throws(
       () => validator.validateAll({ ...base, options: { twoStepEnvelop: true } }),
       /Unknown options key/
@@ -247,6 +309,7 @@ function registerValidationCases () {
 
 describe('XChainEncoder TAPROOT two-step envelope for non-native-segwit commits', function () {
   registerBuildCases()
+  registerDustCases()
   registerReservationCases()
   registerCancelReservationCase()
   registerValidationCases()

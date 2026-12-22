@@ -62,13 +62,16 @@ function envelopeKeyHashes (leafScript) {
 }
 
 // Name what input 0 reveals: the bytes of the commit it spends and the key hashes that can sign for it.
-// Anything but a P2SH chunk or a two-step envelope leaf is not a reveal and yields null.
+// Anything but a P2SH/P2WSH chunk or a two-step envelope leaf is not a reveal and yields null.
 function revealOfInput (psbtInput, params) {
     if (psbtInput.redeemScript && psbtInput.nonWitnessUtxo) {
         return {
             commitHex: Buffer.from(psbtInput.nonWitnessUtxo).toString('hex'),
             keyHashes: chunkKeyHashes(psbtInput.redeemScript)
         }
+    }
+    if (psbtInput.witnessScript && typeof params.p2shHex === 'string' && params.p2shHex.length > 0) {
+        return { commitHex: params.p2shHex, keyHashes: chunkKeyHashes(psbtInput.witnessScript) }
     }
     const commitHex = params.options && params.options.envelopeCommitHex
     if (commitHex && psbtInput.tapLeafScript) {

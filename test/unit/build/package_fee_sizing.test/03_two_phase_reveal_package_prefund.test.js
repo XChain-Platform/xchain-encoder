@@ -140,6 +140,9 @@ describe('two-phase reveal package prefund @regression @tier1', () => {
     const packageRate = (commitFee + revealFee) / (commitTx.virtualSize() + revealTx.virtualSize())
     assert.ok(packageRate >= BTC_TARGET_PER_BYTE,
       `commit+reveal package pays ${packageRate} sat/byte, under the ${BTC_TARGET_PER_BYTE} target`)
+    assert.strictEqual(result.fee, commitFee)
+    assert.strictEqual(result.requestedFee, UNDER_TARGET_COMMIT_FEE)
+    assert.ok(result.warnings.some(item => item.code === 'REVEAL_PREFUND_RAISED'))
   })
 
   it('leaves the reveal its change output rather than paying the uplift out of it', async () => {

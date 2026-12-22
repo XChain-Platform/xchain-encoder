@@ -79,8 +79,8 @@ function readCancelRecord(commitTxid, commitVout, commitValue, internalPubkey, t
 }
 
 function claimCommitOutpoint(callReservations, commitTxid, commitVout){
-    // Cross-path double-spend guard. This is the one build path outside
-    // _buildTransaction, so without a claim here a concurrent create_tx whose
+    // Same-client cross-path double-spend guard. This is the one build path
+    // outside _buildTransaction, so without a claim here a concurrent create_tx whose
     // fetched set still carries the commit output selects and reserves it while
     // an unsigned cancel of that same output is outstanding. Lowercased (again,
     // after validateOutpoint already canonicalized it) because create_tx keys are

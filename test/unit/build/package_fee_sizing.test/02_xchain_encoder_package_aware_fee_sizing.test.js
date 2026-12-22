@@ -69,12 +69,12 @@ function makeEncoder (ancestorPackage) {
   return encoder
 }
 
-async function create (encoder, utxos) {
+async function create (encoder, utxos, fee = null, data = 'test', rawData = null) {
   // Every probe here respends the same fixture input on one encoder to
   // compare fees, so release the previous build's reservation first.
   encoder.clearReservations()
   return encoder.createTransaction(
-    utxos, TEST_ADDRESS, null, 'test', null, null, false, null, TEST_ADDRESS,
+    utxos, TEST_ADDRESS, null, data, rawData, fee, false, null, TEST_ADDRESS,
     null, null, null, true, null
   )
 }
@@ -92,9 +92,12 @@ async function baselineFee (encoder) {
   return paidFee(await create(encoder, [makeUtxo(TXID_PARENT_A, 6)]))
 }
 
-describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
-
+function registerSizingHooks() {
   afterEach(() => { delete process.env.MAX_CPFP_UPLIFT_SAT })
+}
+
+describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
+    registerSizingHooks();
 
   it('leaves the fee untouched when every input is confirmed, and never asks the node', async () => {
     const encoder = makeEncoder({ size: 5000, fees: 0.001 })
@@ -123,6 +126,47 @@ describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
     assert.ok(packageRate < TARGET_PER_BYTE * 1.01, 'the uplift must not overpay, got ' + packageRate)
   })
 
+  it('reports the charged fee and ancestor uplift when an explicit fee is raised', async () => {
+    const encoder = makeEncoder({ size: 2000, fees: 0 })
+    const requestedFee = 500000
+    const result = await create(encoder, [makeUtxo(TXID_PARENT_A, 0)], requestedFee)
+    const chargedFee = paidFee(result)
+
+    assert.strictEqual(result.fee, chargedFee)
+    assert.strictEqual(result.requestedFee, requestedFee)
+    assert.ok(chargedFee > requestedFee)
+    const warning = result.warnings.find(item => item.code === 'FEE_RAISED_FOR_ANCESTORS')
+    assert.ok(warning)
+    assert.match(warning.message, /2000-byte ancestor package/)
+    assert.match(warning.message,
+      new RegExp(`raised from the requested fee ${requestedFee} by ${chargedFee - requestedFee} of`))
+  })
+
+  it('keeps the ancestor uplift warning alongside a rawData-only advisory', async () => {
+    const encoder = makeEncoder({ size: 2000, fees: 0 })
+    const result = await create(
+      encoder, [makeUtxo(TXID_PARENT_A, 0)], 500000, null, 'raw payload'
+    )
+    const codes = result.warnings.map(item => item.code)
+
+    assert.ok(codes.includes('FEE_RAISED_FOR_ANCESTORS'))
+    assert.ok(codes.includes('RAWDATA_ONLY_NOT_DECODED'))
+  })
+})
+
+describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
+    registerSizingHooks();
+
+  it('reports an unchanged explicit fee without a raise warning for confirmed inputs', async () => {
+    const encoder = makeEncoder({ size: 2000, fees: 0 })
+    const requestedFee = 500000
+    const result = await create(encoder, [makeUtxo(TXID_PARENT_A, 6)], requestedFee)
+
+    assert.strictEqual(result.fee, requestedFee)
+    assert.strictEqual(result.requestedFee, requestedFee)
+    assert.ok(!result.warnings || !result.warnings.some(item => item.code.startsWith('FEE_RAISED_')))
+  })
+
   it('does not lower the fee when the ancestors already pay well above the target', async () => {
     const encoder = makeEncoder({ size: 2000, fees: 1 })   // 1 DOGE over 2000 bytes
     const baseline = await baselineFee(encoder)
@@ -145,7 +189,6 @@ describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
     assert.deepStrictEqual(encoder.connector.askedFor, [TXID_PARENT_A],
       'selection stops once the inputs cover outputs plus fee, so only what it took is asked about')
   })
-
 })
 
 describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
@@ -190,9 +233,10 @@ describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
     const warnings = []
     const originalWarn = console.warn
     console.warn = (...args) => warnings.push(args.join(' '))
-    let fee
+    let fee, result
     try {
-      fee = paidFee(await create(encoder, [makeUtxo(TXID_PARENT_A, 0)]))
+      result = await create(encoder, [makeUtxo(TXID_PARENT_A, 0)])
+      fee = paidFee(result)
     } finally {
       console.warn = originalWarn
     }
@@ -202,6 +246,9 @@ describe('XChainEncoder package-aware fee sizing @regression @tier1', () => {
     assert.ok(packageRate < TARGET_PER_BYTE, 'this is the clamped, still-under-target case')
     assert.ok(warnings.some(w => /Package fee uplift clamped/.test(w) && /MAX_CPFP_UPLIFT_SAT/.test(w)),
       'the operator must be told the package will stay under target: ' + warnings.join(' | '))
+    const callerWarning = result.warnings.find(item => item.code === 'FEE_RAISED_FOR_ANCESTORS')
+    assert.ok(callerWarning && /uplift was clamped/.test(callerWarning.message))
+    assert.ok(!/requested fee/.test(callerWarning.message), 'a node-rate build has no requested fee to name')
   })
 
   it('MAX_CPFP_UPLIFT_SAT=0 turns package sizing off entirely', async () => {

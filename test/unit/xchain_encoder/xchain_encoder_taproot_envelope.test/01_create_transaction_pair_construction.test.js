@@ -108,6 +108,17 @@ describe('XChainEncoder TAPROOT envelope', function () {
       const revealOut = result.revealPsbt.txOutputs[0]
       assert.strictEqual(Number(revealOut.value), encoder.outputFloor, 'reveal change lands exactly at the output floor')
     })
+
+    it('returns the applied dust in the one-call envelope record', async function () {
+      const encoder = makeEncoder()
+      const network = encoder.network
+      const result = await encoder.createTransaction(
+        [makeSegwitUtxo(network, TXID_A, 0, 10000000)], callerAddress(network), null,
+        'FILE|0|envelope-dust', 'payload', null, false, 'TAPROOT',
+        callerAddress(network), null, null, PUBKEY_HEX)
+
+      assert.strictEqual(result.envelope.dust, encoder.outputFloor)
+    })
   })
 })
 
@@ -120,9 +131,10 @@ describe('XChainEncoder TAPROOT envelope', function () {
       const feeDest = bitcoin.payments.p2wpkh({ pubkey: Buffer.from(KEY.publicKey), network }).address
       const utxos = [makeSegwitUtxo(network, TXID_A, 0, 10000000)]
       const result = await encoder.createTransaction(
-        utxos, callerAddress(network), [{ address: feeDest, value: 12345 }],
+        utxos, callerAddress(network), null,
         'FILE|0|feeout', 'x'.repeat(200),
-        null, false, 'TAPROOT', callerAddress(network), null, null, PUBKEY_HEX)
+        null, false, 'TAPROOT', callerAddress(network), null, null, PUBKEY_HEX,
+        true, null, null, { address: feeDest, amount: 12345 })
       const commitTx = unsignedTx(result.psbt)
       // vout 0 = envelope commit; the custom output follows it on the commit.
       const found = commitTx.outs.slice(1).some(o => Number(o.value) === 12345)

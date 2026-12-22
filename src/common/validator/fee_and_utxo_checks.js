@@ -80,17 +80,17 @@ function validateFeePerKb(feePerKb) {
     return num
 }
 
-function validateDust(dust) {
+function validateDust(dust, label = 'dust') {
     if (dust == null || dust === false) return null
     const num = toExactInt(dust)
     if (isNaN(num)) {
-        throw new ParamTypeError('dust must be a valid integer')
+        throw new ParamTypeError(`${label} must be a valid integer`)
     }
     if (num < 0) {
-        throw new ParamRangeError('dust must be non-negative')
+        throw new ParamRangeError(`${label} must be non-negative`)
     }
     if (num > MAX_FEE_SATOSHIS) {
-        throw new ParamRangeError(`dust (${num}) exceeds maximum (${MAX_FEE_SATOSHIS})`)
+        throw new ParamRangeError(`${label} (${num}) exceeds maximum (${MAX_FEE_SATOSHIS})`)
     }
     return num
 }

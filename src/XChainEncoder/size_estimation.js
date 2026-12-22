@@ -32,9 +32,10 @@ module.exports = {
      * @param {number} compiledLength  the compiled ACTION stream, AFTER compression
      * @param {string|null} compressedPubKey  required for the envelope's internal key
      * @param {object|null} options   { signerSupportsTapscript }
+     * @param {object|null} constraints  build-shape restrictions
      * @returns {string} a concrete Encoding
      */
-    selectEncoding(compiledLength, compressedPubKey, options){
+    selectEncoding(compiledLength, compressedPubKey, options, constraints){
         const magicBytes = Buffer.from(MAGIC_WORD, 'utf8').length
         // Small payloads: one output, no reveal, nothing cheaper exists.
         if (compiledLength + magicBytes <= OP_RETURN_SIZE) return Encoding.OP_RETURN
@@ -53,8 +54,12 @@ module.exports = {
         //    produce an error message, it produces stranded funds. Hardware
         //    signers are the live case: the wallet's Trezor integration cannot
         //    sign the leaf today, so those accounts must land on P2WSH.
+        //  - caller payments cannot ride the envelope commit because the action
+        //    is indexed from the reveal and commit-side non-fee outputs are not
+        //    credited to it. Keep those builds on the reveal-funded lanes.
         const tapscriptSigner = !!(options && options.signerSupportsTapscript)
-        if (segwit && tapscriptSigner && compressedPubKey) return Encoding.TAPROOT
+        const hasNonFeePayments = !!(constraints && constraints.hasNonFeePayments)
+        if (segwit && tapscriptSigner && compressedPubKey && !hasNonFeePayments) return Encoding.TAPROOT
 
         // P2WSH carries 476 bytes per chunk against MULTISIGN's 60, so it is the
         // segwit fallback. On a non-segwit chain P2SH is the same 476-byte lane

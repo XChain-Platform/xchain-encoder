@@ -101,6 +101,18 @@ async function chunkReveal (fx, caller, data = DATA) {
   return { ...base, p2shHash: commit.getId(), p2shHex: commit.toHex() }
 }
 
+// Return the BTC P2WSH reveal request for a commit funded by `funder` and keyed to `key`.
+async function p2wshReveal (fx, funder, key = KEY) {
+  const base = {
+    pubkey: Buffer.from(key.publicKey).toString('hex'), data: DATA, change: funder,
+    unconfirmed: true, feePerKb: 5000, compress: false, encoding: 'P2WSH'
+  }
+  const psbt = await buildCommit(fx, { ...base, utxos: [fx.utxo] })
+  psbt.signAllInputs({ publicKey: Buffer.from(KEY.publicKey), sign: hash => Buffer.from(KEY.sign(hash)) })
+  const commit = psbt.finalizeAllInputs().extractTransaction(true)
+  return { ...base, p2shHash: commit.getId(), p2shHex: commit.toHex() }
+}
+
 function isPrelaunch (err) {
   assert.strictEqual(err.code, -32010)
   assert.strictEqual(err.data.reason, 'MAINNET_PRELAUNCH')
@@ -129,9 +141,14 @@ const BTC_ADDRESS = addressOf(KEY, BTC)
 const BTC_SEGWIT = addressOf(KEY, BTC, 'p2wpkh')
 const BTC_NESTED = addressOf(KEY, BTC, 'p2sh-p2wpkh')
 
-describe('mainnet prelaunch reveal admission by commit funder', () => {
+function registerFunderHooks() {
   beforeEach(freezeBeforeLaunch)
+
   afterEach(restoreClock)
+}
+
+describe('mainnet prelaunch reveal admission by commit funder', () => {
+    registerFunderHooks();
 
   for (const [kind, funder] of [['P2PKH', BTC_ADDRESS], ['P2WPKH', BTC_SEGWIT], ['P2SH-P2WPKH', BTC_NESTED]]) {
     it('admits a two-step envelope reveal whose commit a ' + kind + ' seed source funded', async () => {
@@ -139,6 +156,16 @@ describe('mainnet prelaunch reveal admission by commit funder', () => {
       const reveal = await envelopeReveal(fx, funder)
       const result = await fx.controller.create_tx(reveal)
       assert.strictEqual(spentTxid(result), bitcoin.Transaction.fromHex(reveal.options.envelopeCommitHex).getId())
+      assert.deepStrictEqual(fx.lookups, [fx.funding.getId()])
+    })
+  }
+
+  for (const [kind, funder] of [['P2PKH', BTC_ADDRESS], ['P2WPKH', BTC_SEGWIT], ['P2SH-P2WPKH', BTC_NESTED]]) {
+    it('admits a P2WSH chunk reveal whose commit a ' + kind + ' seed source funded', async () => {
+      const fx = fixture('bitcoin-mainnet', funder, funder)
+      const reveal = await p2wshReveal(fx, funder)
+      const result = await fx.controller.create_tx(reveal)
+      assert.strictEqual(spentTxid(result), reveal.p2shHash)
       assert.deepStrictEqual(fx.lookups, [fx.funding.getId()])
     })
   }
@@ -177,6 +204,21 @@ describe('mainnet prelaunch reveal admission by commit funder', () => {
   })
 })
 
+describe('mainnet prelaunch reveal admission by commit funder', () => {
+    registerFunderHooks();
+
+  it('refuses a P2WSH chunk reveal whose commit an unlisted address funded', async () => {
+    const fx = fixture('bitcoin-mainnet', BTC_SEGWIT)
+    await assert.rejects(fx.controller.create_tx(await p2wshReveal(fx, BTC_SEGWIT)), isPrelaunch)
+    assert.deepStrictEqual(fx.lookups, [fx.funding.getId()])
+  })
+
+  it('refuses a seed-funded P2WSH chunk reveal whose carrier key does not control the funder', async () => {
+    const fx = fixture('bitcoin-mainnet', BTC_SEGWIT, BTC_SEGWIT)
+    await assert.rejects(fx.controller.create_tx(await p2wshReveal(fx, BTC_SEGWIT, OTHER)), isPrelaunch)
+  })
+})
+
 describe('mainnet prelaunch reveal admission fails closed', () => {
   beforeEach(freezeBeforeLaunch)
   afterEach(restoreClock)
@@ -197,6 +239,13 @@ describe('mainnet prelaunch reveal admission fails closed', () => {
     await assert.rejects(fx.controller.create_tx(reveal), isPrelaunch)
   })
 
+  it('refuses a P2WSH chunk reveal when the funding lookup fails', async () => {
+    const fx = fixture('bitcoin-mainnet', BTC_SEGWIT, BTC_SEGWIT)
+    const reveal = await p2wshReveal(fx, BTC_SEGWIT)
+    fx.encoder.connector.getTransactionHex = async () => { throw new Error('node down') }
+    await assert.rejects(fx.controller.create_tx(reveal), isPrelaunch)
+  })
+
   it('refuses a reveal when the funding lookup outlasts the build deadline', async () => {
     const fx = fixture('dogecoin-mainnet', DOGE_SEED)
     const reveal = await chunkReveal(fx, DOGE_SEED)
@@ -213,6 +262,17 @@ describe('mainnet prelaunch reveal admission fails closed', () => {
     const other = bitcoin.Transaction.fromHex(reveal.options.envelopeCommitHex)
     other.locktime = 1
     assert.strictEqual(await commitFunder(psbt, fx.encoder, { options: { envelopeCommitHex: other.toHex() } }), null)
+  })
+
+  it('names no funder when a P2WSH reveal states a different commit', async () => {
+    const fx = fixture('bitcoin-mainnet', BTC_SEGWIT, BTC_SEGWIT)
+    const reveal = await p2wshReveal(fx, BTC_SEGWIT)
+    const result = await fx.controller.create_tx(reveal)
+    const psbt = bitcoin.Psbt.fromHex(result.psbt, { network: fx.encoder.network })
+    assert.strictEqual(await commitFunder(psbt, fx.encoder, reveal), BTC_SEGWIT)
+    const other = bitcoin.Transaction.fromHex(reveal.p2shHex)
+    other.locktime = 1
+    assert.strictEqual(await commitFunder(psbt, fx.encoder, { ...reveal, p2shHex: other.toHex() }), null)
   })
 })
 

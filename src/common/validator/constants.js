@@ -151,7 +151,8 @@ const VALID_CREATE_TX_OPTIONS = new Set([
     'signerSupportsTapscript',
     'exactInputs',
     'twoStepEnvelope',
-    'envelopeCommitHex'
+    'envelopeCommitHex',
+    'envelopeDust'
 ])
 // The create_tx top-level params, refused when unknown for the options-bag reason
 // above: a misspelled unconfirmed, feePerKb or rbf would silently build under the

@@ -20,12 +20,14 @@
 
 const { Encoding } = require('../constants.js')
 const { finishTwoStepCommit, finishTwoStepReveal } = require('./envelope_two_step.js')
+const { attachFeeReport } = require('./fee_reporting.js')
 
 // The duplicate-build gate, then the response object and its additive fields.
 function finishBuild(build){
     const { callReservations, psbt, preparedData } = build
     if (build.twoStepSignedCommit){
         const result = finishTwoStepReveal.call(this, build)
+        attachFeeReport(build, result)
         attachAdvisories(build, result)
         attachCompression(build, result)
         return result
@@ -69,6 +71,7 @@ function finishBuild(build){
 
     const result = {"psbt":psbt,"encoding":preparedData["encoding"]}
 
+    attachFeeReport(build, result)
     attachAdvisories(build, result)
     attachCompression(build, result)
     if (build.options && build.options.twoStepEnvelope){
@@ -85,12 +88,13 @@ function attachAdvisories(build, result){
     // result field, the same shape `compression` already established, so a caller
     // that does not read it is unaffected.
     if (rawDataOnlyPayload){
-        result.warnings = [{
+        if (!result.warnings) result.warnings = []
+        result.warnings.push({
             code: 'RAWDATA_ONLY_NOT_DECODED',
             message: 'rawData without data compiles to an OP_0-led payload that current ' +
                 'XChain decoders read as empty: the transaction will confirm and the fee ' +
                 'will be paid, but the payload will not be indexed as an ACTION'
-        }]
+        })
     }
 
     // The library path's ACTION-name advisory; see unknownAction above. Same

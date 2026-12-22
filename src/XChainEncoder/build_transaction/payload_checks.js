@@ -254,8 +254,12 @@ function classifyPayload(build){
 
 // The encoding this build uses, and the per-encoding ceilings it must fit.
 function chooseEncoding(build){
-    const { finalDataBuffer, compressedPubKey, options } = build
+    const { finalDataBuffer, compressedPubKey, options, customOutputs, feeQuoteOutput } = build
     let { encoding } = build
+    const firstPaymentIndex = Array.isArray(customOutputs)
+        ? customOutputs.findIndex(output => output !== feeQuoteOutput)
+        : -1
+    const hasNonFeePayments = firstPaymentIndex !== -1
     // Size-aware encoding selection, behind the caller's explicit AUTO opt-in.
     // Runs HERE: after compression, so it prices the bytes that will really be
     // written, and before the ceiling check, so an over-cap payload is refused
@@ -267,7 +271,10 @@ function chooseEncoding(build){
     // auto-selecting TAPROOT changes the response from one PSBT to a
     // commit/reveal pair and no existing caller is ready for that.
     if (encoding === Encoding.AUTO){
-        encoding = this.selectEncoding(finalDataBuffer.length, compressedPubKey, options)
+        encoding = this.selectEncoding(finalDataBuffer.length, compressedPubKey, options, { hasNonFeePayments })
+    } else if (encoding === Encoding.TAPROOT && hasNonFeePayments){
+        throw new ParamTypeError(`TAPROOT encoding cannot carry customOutputs[${firstPaymentIndex}]: ` +
+            'payments on the envelope commit are never credited to the action; use P2WSH or AUTO')
     }
 
     // Enforce the compiled-push ceiling the indexing decoder applies, PER

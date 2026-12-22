@@ -100,10 +100,11 @@ async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
 // The per-instance double-spend bookkeeping a build consults: outpoint
 // reservations, recent builds, envelope-cancel owners and reservation tickets.
 function initReservationMaps(){
-    // outpoint ("txid:vout") -> reservation-expiry epoch ms. Guards against
-    // two create_tx calls for the same address, concurrent or a few hundred
-    // milliseconds apart, both selecting the same UTXO and emitting conflicting
-    // double-spends. Engaged for EVERY selection, caller-supplied sets
+    // scoped outpoint ("txid:vout") -> reservation-expiry epoch ms. Guards
+    // create_tx calls from the same client key against selecting the same UTXO
+    // and emitting conflicting double-spends. Different client keys are isolated
+    // to prevent one caller from reserving another caller's public UTXOs.
+    // Engaged for EVERY selection, caller-supplied sets
     // included: the SDK fetches the funding set itself and hands it over as
     // `utxos`, so "caller-supplied" is the mainstream wallet path, not a
     // coin-control opt-in. Treating it as unreserved is how three chained
@@ -111,10 +112,9 @@ function initReservationMaps(){
     // See RESERVATION_TTL_MS.
     this.outpointReservations = new Map()
     this.reservationCounts = new Map()
-    // unsigned txid -> expiry epoch ms of every transaction this process built
-    // within RESERVATION_TTL_MS. Second line of defense behind the outpoint
-    // map: a byte-identical rebuild hashes to the same txid, and returning it
-    // as a fresh build let a caller journal one broadcast as two successes.
+    // scoped unsigned txid -> expiry epoch ms of every transaction this process
+    // built within RESERVATION_TTL_MS. This per-client second line of defense
+    // stops a byte-identical rebuild from being returned as a fresh success.
     this.recentBuilds = new Map()
     // outpoint -> Map(cancel-build owner id -> that build's reservation expiry).
     // A cancel is deterministic from the recovery record, so it must be able to

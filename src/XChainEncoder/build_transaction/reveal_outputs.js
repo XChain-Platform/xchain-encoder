@@ -378,6 +378,7 @@ function buildRevealPsbt(build){
         internalPubkey: envelopeContext.internalPubkey.toString('hex'),
         tapleafHash: envelopeTapLeafHash(envelopeContext.envelopeScript).toString('hex'),
         controlBlock: controlBlock.toString('hex'),
+        dust: envelopeContext.dust,
         revealFee: envelopeContext.revealFee
     }
     Object.assign(build, { revealPsbt, envelopeResult })
