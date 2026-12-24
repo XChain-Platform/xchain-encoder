@@ -172,6 +172,14 @@ function resolveMaxRatio(value) {
     return COMPRESSION_MAX_RATIO
 }
 
+// Keep an unusable input cap from disabling the guard or refusing every payload.
+function resolveMaxInputBytes(value) {
+    let parsed = value
+    if (typeof value === 'string' && value.trim() !== '') parsed = Number(value)
+    if (typeof parsed === 'number' && Number.isSafeInteger(parsed) && parsed > 0) return parsed
+    return COMPRESSION_MAX_INPUT_BYTES
+}
+
 /**
  * Decide, and apply, transparent compression for one create_tx payload.
  *
@@ -199,7 +207,7 @@ function resolveMaxRatio(value) {
  */
 async function compressPayloadForAction(actionString, rawDataBuffer, options = {}){
     const maxRatio = resolveMaxRatio(options.maxRatio)
-    const maxInputBytes = (options.maxInputBytes === undefined) ? COMPRESSION_MAX_INPUT_BYTES : options.maxInputBytes
+    const maxInputBytes = resolveMaxInputBytes(options.maxInputBytes)
     const explicit = (options.explicit === undefined) ? true : !!options.explicit
 
     const unchanged = (reason) => ({

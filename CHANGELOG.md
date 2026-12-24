@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the default compression input cap when `maxInputBytes` is unusable.
+
 ## [1.0.6] - 2026-12-19
 
 ### Fixed
