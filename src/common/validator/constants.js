@@ -100,6 +100,9 @@ const VALID_ENCODINGS = new Set(['OP_RETURN', 'P2SH', 'MULTISIGN', 'P2WSH', 'TAP
 const HEX_64_RE = /^[0-9a-fA-F]{64}$/
 const COMPRESSED_PUBKEY_RE = /^(02|03)[0-9a-fA-F]{64}$/
 
+// Uncompressed public key hex: 04 then the 64-byte X and Y coordinates.
+const UNCOMPRESSED_PUBKEY_RE = /^04[0-9a-fA-F]{128}$/
+
 // Canonical ACTION names the decoder accepts (xchain-decoder VALID_ACTION_NAMES,
 // src/XChainDecoder/constants.js). Vendored here byte-for-byte from
 // xchain-documentation/protocol/action-manifest.json (wireDecoded slice), the
@@ -185,6 +188,7 @@ module.exports = {
     VALID_ENCODINGS,
     HEX_64_RE,
     COMPRESSED_PUBKEY_RE,
+    UNCOMPRESSED_PUBKEY_RE,
     VALID_ACTION_NAMES,
     ACTION_ALIASES,
     MAX_SATOSHI_U64,

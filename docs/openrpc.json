@@ -180,7 +180,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "caller identity: sender address (base58 or bech32) or compressed public key hex (02/03 + 64 hex); uncompressed (04...) keys are rejected"
+            "description": "caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is. A P2SH reveal by base58 address is refused with -32602 when neither the funding inputs nor compressedPubKey show its key and the fee would not relay for an uncompressed one; send the key hex instead"
           }
         },
         {
@@ -274,7 +274,7 @@
           "required": false,
           "schema": {
             "type": "string",
-            "description": "force a carrier, or \"AUTO\" to let the encoder pick the smallest-footprint one this network and signer support (OP_RETURN for payloads that fit one output, else TAPROOT where available, else P2WSH, else P2SH). AUTO is an OPT-IN because it can resolve to TAPROOT, which returns a commit/reveal PAIR instead of one PSBT. Omitting encoding keeps the legacy behaviour (OP_RETURN, else P2SH) unchanged.",
+            "description": "force a carrier, or \"AUTO\" to let the encoder pick the smallest-footprint one this network and signer support (OP_RETURN for payloads that fit one output, else TAPROOT where available, else P2WSH, else P2SH; an uncompressed pubkey always gets P2SH there). AUTO is an OPT-IN because it can resolve to TAPROOT, which returns a commit/reveal PAIR instead of one PSBT. Omitting encoding keeps the legacy behaviour (OP_RETURN, else P2SH) unchanged.",
             "enum": [
               "OP_RETURN",
               "MULTISIGN",

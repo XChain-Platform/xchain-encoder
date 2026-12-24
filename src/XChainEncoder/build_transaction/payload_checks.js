@@ -23,7 +23,7 @@ const { MAX_COMPILED_ACTION_DATA_LENGTH, ENVELOPE_MAX_PAYLOAD, validateDataParam
 const { compressPayloadForAction } = require('../../build/compression')
 const { Encoding } = require('../constants.js')
 const { ensureEccLib } = require('../script_amount_helpers.js')
-const { defaultCompressionEnabled, assertAddressOnNetwork } = require('../request_resolution.js')
+const { defaultCompressionEnabled, assertAddressOnNetwork, callerPubkeyLength } = require('../request_resolution.js')
 const { ParamTypeError, ParamRangeError } = require('../../build/errors')
 
 // The caller's payload as handed over: wire-safety re-checks, the ACTION-name
@@ -252,14 +252,26 @@ function classifyPayload(build){
     Object.assign(build, { hasActionPayload, rawDataOnlyPayload })
 }
 
+// Refuse a requested segwit carrier for an uncompressed key, whose reveal nodes will not
+// relay. A chain with no segwit keeps its own refusal of these encodings.
+function refuseSegwitCarrier(encoding){
+    if (this.network.supportsSegwit === false) return
+    if (encoding === Encoding.P2WSH || encoding === Encoding.TAPROOT) {
+        throw new ParamTypeError(`${encoding} encoding cannot be used with an uncompressed public key: ` +
+            'its reveal would not relay or be credited, stranding the commit; use P2SH or AUTO')
+    }
+}
+
 // The encoding this build uses, and the per-encoding ceilings it must fit.
 function chooseEncoding(build){
-    const { finalDataBuffer, compressedPubKey, options, customOutputs, feeQuoteOutput } = build
+    const { finalDataBuffer, pubkey, compressedPubKey, options, customOutputs, feeQuoteOutput } = build
     let { encoding } = build
     const firstPaymentIndex = Array.isArray(customOutputs)
         ? customOutputs.findIndex(output => output !== feeQuoteOutput)
         : -1
     const hasNonFeePayments = firstPaymentIndex !== -1
+    const uncompressedCallerKey = callerPubkeyLength(pubkey) === 65
+    if (uncompressedCallerKey) refuseSegwitCarrier.call(this, encoding)
     // Size-aware encoding selection, behind the caller's explicit AUTO opt-in.
     // Runs HERE: after compression, so it prices the bytes that will really be
     // written, and before the ceiling check, so an over-cap payload is refused
@@ -271,7 +283,7 @@ function chooseEncoding(build){
     // auto-selecting TAPROOT changes the response from one PSBT to a
     // commit/reveal pair and no existing caller is ready for that.
     if (encoding === Encoding.AUTO){
-        encoding = this.selectEncoding(finalDataBuffer.length, compressedPubKey, options, { hasNonFeePayments })
+        encoding = this.selectEncoding(finalDataBuffer.length, compressedPubKey, options, { hasNonFeePayments, uncompressedCallerKey })
     } else if (encoding === Encoding.TAPROOT && hasNonFeePayments){
         throw new ParamTypeError(`TAPROOT encoding cannot carry customOutputs[${firstPaymentIndex}]: ` +
             'payments on the envelope commit are never credited to the action; use P2WSH or AUTO')
