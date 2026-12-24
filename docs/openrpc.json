@@ -180,7 +180,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is"
+            "description": "caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is. A P2SH reveal by base58 address is refused with -32602 when neither the funding inputs nor compressedPubKey show its key and the fee would not relay for an uncompressed one; send the key hex instead"
           }
         },
         {

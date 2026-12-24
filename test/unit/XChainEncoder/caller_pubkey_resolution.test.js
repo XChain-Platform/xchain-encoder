@@ -15,7 +15,7 @@ const assert = require('assert')
 const bitcoin = require('bitcoinjs-lib')
 const secp = require('tiny-secp256k1')
 const v = require('../../../src/common/validator.js')
-const { resolveCallerHash160, resolveCallerAddress } = require('../../../src/XChainEncoder/request_resolution.js')
+const { resolveCallerHash160, resolveCallerAddress, revealKeyForm } = require('../../../src/XChainEncoder/request_resolution.js')
 const { TXID_A, PUBKEY_BUF, makeUtxo, makeEncoder, getTestAddress } = require('../../integration/helpers/utxoFactory')
 const actions = require('../../integration/helpers/actionFactory')
 const { createJsonRpcController } = require('../../../src/api/json_rpc_methods')
@@ -92,6 +92,48 @@ describe('caller pubkey: an uncompressed key', () => {
     const offCurve = Buffer.from(key)
     offCurve[64] ^= 1
     assert.throws(() => resolveCallerAddress(offCurve.toString('hex'), bitcoin.networks.regtest), isCallerInput(/not a valid secp256k1 point/))
+  })
+})
+
+describe('caller pubkey: the key form a signed commit settles for its reveal', () => {
+  const network = bitcoin.networks.regtest
+  const long = Buffer.from(secp.pointCompress(PUBKEY_BUF, false))
+  const other = Buffer.from(secp.pointFromScalar(Buffer.alloc(32, 7), true))
+  const signature = Buffer.alloc(71, 1)
+  const p2pkh = (pubkey) => bitcoin.payments.p2pkh({ pubkey, network }).address
+  const p2wpkh = (pubkey) => bitcoin.payments.p2wpkh({ pubkey, network })
+  const commit = (...ins) => ({ ins: ins.map(({ script = [], witness = [] }) => ({ script: bitcoin.script.compile(script), witness })) })
+  const SHORT_KNOWN = { pubkeyLength: 33, keyFormOpen: false }
+  const LONG_KNOWN = { pubkeyLength: 65, keyFormOpen: false }
+  const OPEN = { pubkeyLength: 33, keyFormOpen: true }
+
+  it('reads the key behind a P2PKH address from a scriptSig or a witness of any input', () => {
+    const foreign = { script: [signature, other] }
+    assert.deepStrictEqual(revealKeyForm(p2pkh(long), commit(foreign, { script: [signature, long] })), LONG_KNOWN)
+    assert.deepStrictEqual(revealKeyForm(p2pkh(PUBKEY_BUF), commit(foreign, { script: [signature, PUBKEY_BUF] })), SHORT_KNOWN)
+    assert.deepStrictEqual(revealKeyForm(p2pkh(PUBKEY_BUF), commit(foreign, { witness: [signature, PUBKEY_BUF] })), SHORT_KNOWN)
+    const nested = { script: [p2wpkh(PUBKEY_BUF).output], witness: [signature, PUBKEY_BUF] }
+    assert.deepStrictEqual(revealKeyForm(p2pkh(PUBKEY_BUF), commit(nested)), SHORT_KNOWN)
+  })
+
+  it('leaves the form open when no input shows the key behind a P2PKH address', () => {
+    const inputs = [{ script: [signature, other] }, { witness: [signature, other] }, { witness: [Buffer.alloc(64, 1)] }, {}]
+    for (const input of inputs) assert.deepStrictEqual(revealKeyForm(p2pkh(long), commit(input)), OPEN)
+    // The other form of the same key hashes to another address, so it settles nothing here.
+    assert.deepStrictEqual(revealKeyForm(p2pkh(long), commit({ script: [signature, PUBKEY_BUF] })), OPEN)
+  })
+
+  it('takes a compressedPubKey sent beside the address only when it hashes to that address', () => {
+    const foreign = commit({ script: [signature, other] })
+    assert.deepStrictEqual(revealKeyForm(p2pkh(PUBKEY_BUF), foreign, ON_CURVE), SHORT_KNOWN)
+    assert.deepStrictEqual(revealKeyForm(p2pkh(long), foreign, ON_CURVE), OPEN)
+  })
+
+  it('takes the form from a key hex or a bech32 address whoever funded the commit', () => {
+    const foreign = commit({ script: [signature, other] })
+    assert.deepStrictEqual(revealKeyForm(long.toString('hex'), foreign), LONG_KNOWN)
+    assert.deepStrictEqual(revealKeyForm(ON_CURVE, foreign), SHORT_KNOWN)
+    assert.deepStrictEqual(revealKeyForm(p2wpkh(PUBKEY_BUF).address, foreign), SHORT_KNOWN)
   })
 })
 

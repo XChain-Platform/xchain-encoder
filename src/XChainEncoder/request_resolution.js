@@ -188,14 +188,21 @@ function callerPubkeyLength(pubKey) {
     return typeof pubKey === 'string' && UNCOMPRESSED_PUBKEY_RE.test(pubKey) ? 65 : 33
 }
 
-// Size that key on a reveal, where the signed commit can settle what an address leaves
-// open: an input that spent the caller's own coins pushes the key behind the address.
-function revealPubkeyLength(pubKey, commitTx) {
-    if (callerPubkeyLength(pubKey) === 65) return 65
+// Settle that key's form on a reveal from the signed commit: an input that spent the caller's
+// own coins shows the key behind an address. A compressedPubKey sent beside it shows it too.
+function revealKeyForm(pubKey, commitTx, compressedPubKey) {
     const callerHash = resolveCallerHash160(pubKey)
-    const pushesCallerKey = commitTx.ins.some(({ script }) => (bitcoin.script.decompile(script) || [])
-        .some((push) => push.length === 65 && Buffer.from(bitcoin.crypto.hash160(push)).equals(callerHash)))
-    return pushesCallerKey ? 65 : 33
+    const shown = commitTx.ins
+        .flatMap(({ script, witness }) => [...(bitcoin.script.decompile(script) || []), ...(witness || [])])
+        .concat(compressedPubKey ? [Buffer.from(compressedPubKey, 'hex')] : [])
+        .find((push) => (push.length === 33 || push.length === 65) && Buffer.from(bitcoin.crypto.hash160(push)).equals(callerHash))
+    if (shown) return { pubkeyLength: shown.length, keyFormOpen: false }
+    // Leave the form open only for a base58 address: a key hex states it, and bech32 means compressed.
+    return { pubkeyLength: callerPubkeyLength(pubKey), keyFormOpen: isBase58Address(pubKey) }
+}
+
+function isBase58Address(value) {
+    try { return Boolean(bitcoin.address.fromBase58Check(value)) } catch (_) { return false }
 }
 
 // Sibling of resolveCallerHash160, same "any identity in" contract, but for
@@ -281,4 +288,4 @@ function assertAddressOnNetwork(address, network, label){
     return address
 }
 
-module.exports = { classifyTrackerFreshness, resolveCallerHash160, resolveCallerAddress, callerPubkeyLength, revealPubkeyLength, defaultCompressionEnabled, assertRevealFundingTxMatches, assertAddressOnNetwork }
+module.exports = { classifyTrackerFreshness, resolveCallerHash160, resolveCallerAddress, callerPubkeyLength, revealKeyForm, defaultCompressionEnabled, assertRevealFundingTxMatches, assertAddressOnNetwork }

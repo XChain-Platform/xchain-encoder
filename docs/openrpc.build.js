@@ -63,7 +63,7 @@ const METHODS = [
             + 'AUTO uses P2WSH instead, while the protocol feeQuote output remains valid on the TAPROOT commit. '
             + 'An unknown top-level param is refused with -32602 rather than ignored, as unknown options keys are.',
         params: [
-            { name: 'pubkey', required: true, schema: str('caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is') },
+            { name: 'pubkey', required: true, schema: str('caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is. A P2SH reveal by base58 address is refused with -32602 when neither the funding inputs nor compressedPubKey show its key and the fee would not relay for an uncompressed one; send the key hex instead') },
             { name: 'data', schema: str('ACTION payload string (pipe-delimited, from xchain-sdk createAction)') },
             { name: 'rawData', schema: str('additional raw bytes, Latin-1 decoded (gated-FILE ciphertext, ECIES envelopes)') },
             { name: 'utxos', schema: { type: 'array', description: 'explicit UTXOs; fetched from the UTXO tracker when omitted (max 500)', items: { type: 'object' } } },

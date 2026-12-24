@@ -19,7 +19,9 @@
  ********************************************************************/
 
 const bitcoin = require('bitcoinjs-lib');
-const { assertRevealFundingTxMatches, revealPubkeyLength } = require('../request_resolution.js')
+const { assertRevealFundingTxMatches, resolveCallerHash160, revealKeyForm } = require('../request_resolution.js')
+const { fetchPrevTx, wireFormatFor } = require('./selected_inputs.js')
+const { logger } = require('../constants.js')
 const { ParamTypeError } = require('../../build/errors')
 
 // Decode the reveal's funding transaction; well-formed hex that does not decode is the caller's fault, as in broadcast_tx.
@@ -34,12 +36,12 @@ function parseFundingTx(p2shHex){
 // Read the reveal's funding transaction once, and price the reveal by the key that signed
 // it, whichever form of the caller identity this call names.
 function loadFundingTx(build){
-    const { p2shHash, p2shHex, pubkey, preparedData } = build
+    const { p2shHash, p2shHex, pubkey, compressedPubKey, preparedData } = build
     if (!p2shHex || build.p2shTx) return
     const p2shTx = parseFundingTx(p2shHex)
     const txidFirstInput = p2shTx.getId()
     assertRevealFundingTxMatches(p2shHash, txidFirstInput)
-    preparedData["pubkeyLength"] = revealPubkeyLength(pubkey, p2shTx)
+    Object.assign(preparedData, revealKeyForm(pubkey, p2shTx, compressedPubKey))
     Object.assign(build, { p2shTx, txidFirstInput })
 }
 
@@ -51,4 +53,34 @@ function assertP2wshKeyRelays(preparedData){
         'nodes will not relay it; build the commit again with P2SH')
 }
 
-module.exports = { loadFundingTx, assertP2wshKeyRelays }
+// Bound the node reads a caller-supplied commit can ask for.
+const MAX_UNSIGNED_INPUT_READS = 20
+
+// Whether an unsigned commit input rules out a broadcastable reveal by an uncompressed key: it
+// spends the caller's own P2WPKH coins, or an output whose signature will change the commit txid.
+function* unsignedInputSettlesReveal(build){
+    const unsigned = build.p2shTx.ins.filter(({ script, witness }) => script.length === 0 && witness.length === 0)
+    if (this.network.supportsSegwit === false) return unsigned.length > 0
+    const callerHash = resolveCallerHash160(build.pubkey)
+    for (const input of unsigned.slice(0, MAX_UNSIGNED_INPUT_READS)){
+        const script = yield* readSpentScript.call(this, input)
+        if (!script) return false
+        if (!this.isSegwitUTXO({ scriptPubKey: script.toString('hex') })) return true
+        if (script.length === 22 && script[0] === 0 && script.subarray(2).equals(callerHash)) return true
+    }
+    return false
+}
+
+// Read the output script a commit input spends, or null when the node cannot supply it.
+function* readSpentScript(input){
+    const txid = Buffer.from(input.hash).reverse().toString('hex')
+    try {
+        const { tx } = yield* fetchPrevTx(this.connector, txid, new Map(), wireFormatFor(this.networkKey))
+        return Buffer.from(tx.outs[input.index].script)
+    } catch (err) {
+        logger.warn(`Reveal key form left open: commit input ${txid} could not be read: ${err.message}`)
+        return null
+    }
+}
+
+module.exports = { loadFundingTx, assertP2wshKeyRelays, unsignedInputSettlesReveal }
