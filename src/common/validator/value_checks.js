@@ -12,7 +12,7 @@
  *
  **********************************************************************/
 
-const { MAX_SATOSHI_U64, COMPRESSED_PUBKEY_RE } = require('./constants')
+const { MAX_SATOSHI_U64, COMPRESSED_PUBKEY_RE, UNCOMPRESSED_PUBKEY_RE } = require('./constants')
 const { ParamTypeError, ParamRangeError } = require('../../build/errors')
 const TRANSACTION_CHECKS_MODULE = './transaction_' + 'checks'
 const validateAddress = (...args) => require(TRANSACTION_CHECKS_MODULE).validateAddress(...args)
@@ -103,24 +103,17 @@ function parseSatoshiAmount(raw, label, opts) {
     throw new ParamRangeError(`${label} (${typeof raw === 'string' ? truncateForMessage(raw) : num}) exceeds the maximum safe satoshi amount (${Number.MAX_SAFE_INTEGER}) and cannot be represented without precision loss${allowBig ? '; pass amounts above it as an exact decimal string' : ''}`)
 }
 
-// Uncompressed public key hex: 04 then the 64-byte X and Y coordinates.
-const UNCOMPRESSED_PUBKEY_HEX = /^04[0-9a-fA-F]{128}$/
-
-// Check params.pubkey, the caller identity: a sender address or a compressed
-// 02/03 pubkey hex, both resolved downstream by resolveCallerAddress and
-// resolveCallerHash160. Null passes through (presence is checked in validateAll).
+// Check params.pubkey, the caller identity: a sender address, a compressed 02/03
+// pubkey hex or an uncompressed 04 one, all resolved downstream by
+// resolveCallerAddress and resolveCallerHash160. Null passes through (presence is checked in validateAll).
 function validatePubkey(pubkey) {
     if (pubkey == null) return null
-    // Refuse an uncompressed key by name: the network-default P2WPKH address takes
-    // only a 33-byte key, and the length cap below would misreport it as oversized.
-    if (typeof pubkey === 'string' && UNCOMPRESSED_PUBKEY_HEX.test(pubkey)) {
-        throw new ParamTypeError('pubkey: uncompressed public keys (04 + 128 hex) are not supported; pass the compressed 02/03 + 64 hex form or a sender address')
-    }
-    // Hold everything else to the same shared bound as every address-shaped field.
-    validateAddress(pubkey, 'pubkey')
-    // A compressed key must also be a curve point: its HASH160 gates the chunk
-    // outputs and its address takes the reveal change, so an off-curve key locks both.
-    if (COMPRESSED_PUBKEY_RE.test(pubkey)) assertPubkeyOnCurve(Buffer.from(pubkey, 'hex'), 'pubkey')
+    const isUncompressed = typeof pubkey === 'string' && UNCOMPRESSED_PUBKEY_RE.test(pubkey)
+    // Hold everything but the 130-character key to the bound every address-shaped field shares.
+    if (!isUncompressed) validateAddress(pubkey, 'pubkey')
+    // A key must also be a curve point: its HASH160 gates the chunk outputs and its
+    // address takes the reveal change, so an off-curve key locks both.
+    if (isUncompressed || COMPRESSED_PUBKEY_RE.test(pubkey)) assertPubkeyOnCurve(Buffer.from(pubkey, 'hex'), 'pubkey')
     return pubkey
 }
 

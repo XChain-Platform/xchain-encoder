@@ -78,6 +78,23 @@ describe('caller pubkey: curve check and caller-input refusals', () => {
   })
 })
 
+describe('caller pubkey: an uncompressed key', () => {
+  it('resolveCallerAddress gives an uncompressed key its P2PKH address on every chain', () => {
+    const key = Buffer.from(secp.pointCompress(PUBKEY_BUF, false))
+    for (const coin of ['bitcoin', 'litecoin', 'dogecoin']) {
+      for (const net of ['mainnet', 'testnet', 'regtest']) {
+        const { network } = makeEncoder(coin + '-' + net)
+        const address = resolveCallerAddress(key.toString('hex'), network)
+        assert.strictEqual(address, bitcoin.payments.p2pkh({ pubkey: key, network }).address)
+        assert.ok(Buffer.from(resolveCallerHash160(address)).equals(resolveCallerHash160(key.toString('hex'))))
+      }
+    }
+    const offCurve = Buffer.from(key)
+    offCurve[64] ^= 1
+    assert.throws(() => resolveCallerAddress(offCurve.toString('hex'), bitcoin.networks.regtest), isCallerInput(/not a valid secp256k1 point/))
+  })
+})
+
 describe('caller pubkey: the tracker lane answers an unresolvable identity with -32602', () => {
   const NETWORK = 'bitcoin-regtest'
   const address = getTestAddress(NETWORK)

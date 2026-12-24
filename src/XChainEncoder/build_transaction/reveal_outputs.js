@@ -26,7 +26,7 @@ const { envelopeTapLeafHash, asSatValue, compactSizeLen } = require('../script_a
 const { packageFeeUpliftSatoshis, maxCpfpUpliftSat, backstopReferenceFeePerBytes, feeForVsize } = require('../fee_policy.js')
 const { resolveCallerAddress } = require('../request_resolution.js')
 const { revealNeedsFloorPad } = require('./script_hash_legs.js')
-const { estimateRevealSizes, wantedRevealFee, judgeRevealFee, judgePaddedRevealFee } = require('./reveal_fee_checks.js')
+const { estimateRevealSizes, wantedRevealFee, feeLeavingSweep, judgeRevealFee, judgePaddedRevealFee } = require('./reveal_fee_checks.js')
 
 // The change output, then the P2WSH reveal's stripped-size floor pad.
 function emitChangeAndPad(build){
@@ -106,6 +106,8 @@ function* sweepP2shReveal(build){
         const feeBeforeUplift = revealFeeKept
         revealFeeKept = (yield* upliftRevealForCommit.call(this, build, revealSizeForFee, revealFeeKept))
 
+        const fullFee = revealFeeKept
+        revealFeeKept = feeLeavingSweep.call(this, build, revealSizeForFee, fullFee)
         const revealSurplus = phaseLegInputSatoshis - outputSatoshis - BigInt(revealFeeKept)
         // The sweep is an authored output: below the relay floor the surplus stays as fee,
         // and the caller identity is resolved only when the sweep is added.
@@ -118,7 +120,7 @@ function* sweepP2shReveal(build){
         }
         // Unswept, the reveal emits no sweep slot, so it is judged on the fee its real
         // outputs ask for plus any package uplift it kept.
-        const wantedFee = sweepAddress ? revealFeeKept
+        const wantedFee = sweepAddress ? fullFee
             : wantedRevealFee.call(this, build, revealSizes.withoutSweep) + (revealFeeKept - feeBeforeUplift)
         judgeRevealFee.call(this, build, wantedFee, sweepAddress ? revealSizes.withSweep : revealSizes.withoutSweep, revealFeeKept)
     } else if (p2shHash && preparedData["encoding"] === Encoding.P2WSH && phaseLegInputSatoshis > 0n){

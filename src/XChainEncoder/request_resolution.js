@@ -22,6 +22,7 @@ const bitcoin = require('bitcoinjs-lib');
 const config = require('../common/config');
 const { knownTrackerReason } = require('../common/error_sanitize');
 const { validateAddress, assertPubkeyOnCurve } = require('../common/validator');
+const { UNCOMPRESSED_PUBKEY_RE } = require('../common/validator/constants');
 const { ensureEccLib } = require('./script_amount_helpers.js');
 const { ParamTypeError } = require('../build/errors');
 const coins = require('../coins');
@@ -181,6 +182,22 @@ function resolveCallerHash160(pubKey) {
     throw new ParamTypeError(`prepareData: cannot resolve a 20-byte caller HASH160 from identity "${pubKey}" (expected a base58 P2PKH address, a compressed/uncompressed pubkey hex, or a v0 bech32 P2WPKH address)`)
 }
 
+// Size the key a reveal input will push: 65 bytes for an uncompressed key hex.
+// An address names no key form, so it counts as the 33-byte compressed key.
+function callerPubkeyLength(pubKey) {
+    return typeof pubKey === 'string' && UNCOMPRESSED_PUBKEY_RE.test(pubKey) ? 65 : 33
+}
+
+// Size that key on a reveal, where the signed commit can settle what an address leaves
+// open: an input that spent the caller's own coins pushes the key behind the address.
+function revealPubkeyLength(pubKey, commitTx) {
+    if (callerPubkeyLength(pubKey) === 65) return 65
+    const callerHash = resolveCallerHash160(pubKey)
+    const pushesCallerKey = commitTx.ins.some(({ script }) => (bitcoin.script.decompile(script) || [])
+        .some((push) => push.length === 65 && Buffer.from(bitcoin.crypto.hash160(push)).equals(callerHash)))
+    return pushesCallerKey ? 65 : 33
+}
+
 // Sibling of resolveCallerHash160, same "any identity in" contract, but for
 // call sites that need an address STRING rather than a HASH160 (the UTXO
 // tracker's getUtxosFromAddress, and the dust-padding fallback below). Every
@@ -190,11 +207,11 @@ function resolveCallerHash160(pubKey) {
 // address.toOutputScript a raw pubkey hex, which is not valid base58 or bech32,
 // so it threw "<hex> has no matching Script" and every UTXO-tracker-backed
 // compose, meaning every compose that did not pre-supply `utxos`, failed.
-// Address-type choice for a bare pubkey: this network's default (P2WPKH when
-// segwit-capable, else legacy P2PKH), matching the wallet's own default address
-// type for each coin. A caller who actually spends from a different address type
-// (P2SH-P2WPKH, taproot) must keep pre-supplying `utxos` or pass an explicit
-// address. A bare pubkey is inherently address-type-ambiguous, and the network
+// Address-type choice for a bare pubkey: P2PKH for an uncompressed key, which has no
+// standard segwit address, else this network's default (P2WPKH when segwit-capable,
+// else legacy P2PKH), matching the wallet's own default address type for each coin.
+// A caller who actually spends from a different address type (P2SH-P2WPKH, taproot)
+// must keep pre-supplying `utxos` or pass an explicit address. A bare pubkey is inherently address-type-ambiguous, and the network
 // default is the best a single guess can do.
 function resolveCallerAddress(pubKey, network) {
     if (typeof pubKey !== 'string' || pubKey.length === 0) return pubKey
@@ -202,12 +219,12 @@ function resolveCallerAddress(pubKey, network) {
     // library is loaded first so a Taproot (bech32m) address decodes here too.
     ensureEccLib()
     try { bitcoin.address.toOutputScript(pubKey, network); return pubKey } catch (_) { /* not a valid address here */ }
-    // Raw compressed/uncompressed pubkey hex: derive the network's default address type.
+    // Raw compressed/uncompressed pubkey hex: derive its address type, as above.
     if (/^(0[23][0-9a-fA-F]{64}|04[0-9a-fA-F]{128})$/.test(pubKey)) {
         const pubkeyBuf = Buffer.from(pubKey, 'hex')
         // bitcoinjs accepts any 02/03 x below p, so an off-curve key would yield an unspendable address.
         assertPubkeyOnCurve(pubkeyBuf, 'pubkey')
-        return (network.supportsSegwit === false
+        return (network.supportsSegwit === false || callerPubkeyLength(pubKey) === 65
             ? bitcoin.payments.p2pkh({ pubkey: pubkeyBuf, network })
             : bitcoin.payments.p2wpkh({ pubkey: pubkeyBuf, network })
         ).address
@@ -264,4 +281,4 @@ function assertAddressOnNetwork(address, network, label){
     return address
 }
 
-module.exports = { classifyTrackerFreshness, resolveCallerHash160, resolveCallerAddress, defaultCompressionEnabled, assertRevealFundingTxMatches, assertAddressOnNetwork }
+module.exports = { classifyTrackerFreshness, resolveCallerHash160, resolveCallerAddress, callerPubkeyLength, revealPubkeyLength, defaultCompressionEnabled, assertRevealFundingTxMatches, assertAddressOnNetwork }

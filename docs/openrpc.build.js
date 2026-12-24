@@ -63,7 +63,7 @@ const METHODS = [
             + 'AUTO uses P2WSH instead, while the protocol feeQuote output remains valid on the TAPROOT commit. '
             + 'An unknown top-level param is refused with -32602 rather than ignored, as unknown options keys are.',
         params: [
-            { name: 'pubkey', required: true, schema: str('caller identity: sender address (base58 or bech32) or compressed public key hex (02/03 + 64 hex); uncompressed (04...) keys are rejected') },
+            { name: 'pubkey', required: true, schema: str('caller identity: sender address (base58 or bech32) or public key hex, compressed (02/03 + 64 hex) or uncompressed (04 + 128 hex). An uncompressed key resolves to its P2PKH address and cannot use P2WSH or TAPROOT. Send the same value on the funding and reveal calls: an address does not say how long its key is') },
             { name: 'data', schema: str('ACTION payload string (pipe-delimited, from xchain-sdk createAction)') },
             { name: 'rawData', schema: str('additional raw bytes, Latin-1 decoded (gated-FILE ciphertext, ECIES envelopes)') },
             { name: 'utxos', schema: { type: 'array', description: 'explicit UTXOs; fetched from the UTXO tracker when omitted (max 500)', items: { type: 'object' } } },
@@ -74,7 +74,7 @@ const METHODS = [
             { name: 'dust', schema: int('dust threshold override') },
             { name: 'rbf', schema: bool('signal replace-by-fee') },
             { name: 'unconfirmed', schema: bool('allow spending unconfirmed UTXOs') },
-            { name: 'encoding', schema: str('force a carrier, or "AUTO" to let the encoder pick the smallest-footprint one this network and signer support (OP_RETURN for payloads that fit one output, else TAPROOT where available, else P2WSH, else P2SH). AUTO is an OPT-IN because it can resolve to TAPROOT, which returns a commit/reveal PAIR instead of one PSBT. Omitting encoding keeps the legacy behaviour (OP_RETURN, else P2SH) unchanged.', { enum: ['OP_RETURN', 'MULTISIGN', 'P2SH', 'P2WSH', 'TAPROOT', 'AUTO'] }) },
+            { name: 'encoding', schema: str('force a carrier, or "AUTO" to let the encoder pick the smallest-footprint one this network and signer support (OP_RETURN for payloads that fit one output, else TAPROOT where available, else P2WSH, else P2SH; an uncompressed pubkey always gets P2SH there). AUTO is an OPT-IN because it can resolve to TAPROOT, which returns a commit/reveal PAIR instead of one PSBT. Omitting encoding keeps the legacy behaviour (OP_RETURN, else P2SH) unchanged.', { enum: ['OP_RETURN', 'MULTISIGN', 'P2SH', 'P2WSH', 'TAPROOT', 'AUTO'] }) },
             { name: 'change', schema: str('change address (defaults to sender)') },
             { name: 'p2shHash', schema: str('funding txid: switches to the P2SH/P2WSH reveal (tx2) flow') },
             { name: 'p2shHex', schema: str('funding tx raw hex (required with p2shHash)') },

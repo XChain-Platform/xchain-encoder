@@ -33,20 +33,41 @@ function estimateRevealSizes(preparedData, customOutputs){
         }
     }
     const estimate = bytes => preparedData["encoding"] === Encoding.P2SH
-        ? this.estimateP2shRevealTx(preparedData["dataBufferArray"], bytes)
+        ? this.estimateP2shRevealTx(preparedData["dataBufferArray"], bytes, preparedData["pubkeyLength"])
         : this.estimateP2wshRevealTx(preparedData["dataBufferArray"], bytes)
     return { withSweep: estimate(outputBytes + 43), withoutSweep: estimate(outputBytes) }
+}
+
+// Match the margin the P2SH reveal estimate adds to each input past a full-length signature.
+const INPUT_MARGIN_BYTES = 8
+
+// Price the least fee a node relays this reveal for. An uncompressed key may spend legs
+// priced for a compressed one, so leave out the margin, which signing never uses.
+function minimumRevealRelayFee(build, revealSize){
+    const { preparedData, relayFeePerKb, softDustSurcharge } = build
+    const margin = preparedData["pubkeyLength"] === 65 ? INPUT_MARGIN_BYTES * preparedData["dataBufferArray"].length : 0
+    const relayFeeBaseUnitsPerKb = Math.round(relayFeePerKb * SATOSHI_UNIT)
+    return Math.ceil((revealSize - margin) * relayFeeBaseUnitsPerKb / 1000) + (softDustSurcharge || 0)
+}
+
+// Lower an uncompressed key's fee just enough to leave a sweep while it still relays: its
+// legs may be priced for a compressed key, and signers refuse a reveal with no value output.
+function feeLeavingSweep(build, revealSize, feeKept){
+    const { preparedData, phaseLegInputSatoshis, outputSatoshis } = build
+    if (preparedData["pubkeyLength"] !== 65 || outputSatoshis > 0n) return feeKept
+    const most = phaseLegInputSatoshis - BigInt(this.outputFloor)
+    if (BigInt(feeKept) <= most || most < BigInt(minimumRevealRelayFee(build, revealSize))) return feeKept
+    return Number(most)
 }
 
 // The legs are the reveal's only money, so its real fee is legs minus every emitted
 // output. Below zero the transaction is invalid and below the relay minimum no node
 // takes it, so either one is refused rather than returned for signing.
 function assertRevealRelayFee(build, revealSize){
-    const { phaseLegInputSatoshis, psbt, relayFeePerKb, softDustSurcharge } = build
+    const { phaseLegInputSatoshis, psbt } = build
     const outputs = psbt.txOutputs.reduce((sum, output) => sum + BigInt(output.value), 0n)
     const actualFee = phaseLegInputSatoshis - outputs
-    const relayFeeBaseUnitsPerKb = Math.round(relayFeePerKb * SATOSHI_UNIT)
-    const minimumRelayFee = Math.ceil(revealSize * relayFeeBaseUnitsPerKb / 1000) + (softDustSurcharge || 0)
+    const minimumRelayFee = minimumRevealRelayFee(build, revealSize)
     if (actualFee < 0n || actualFee < BigInt(minimumRelayFee)) {
         throw new OperationalError('REVEAL_LEGS_INSUFFICIENT',
             `reveal legs total ${phaseLegInputSatoshis} base units but outputs total ${outputs}, leaving fee ${actualFee}; ` +
@@ -119,4 +140,4 @@ function noteUndersizedRevealLeg(build, revealFeeKept, actualFee, hasValueOutput
     build.revealLegUndersizedMessage = message
 }
 
-module.exports = { estimateRevealSizes, wantedRevealFee, judgeRevealFee, judgePaddedRevealFee }
+module.exports = { estimateRevealSizes, wantedRevealFee, feeLeavingSweep, judgeRevealFee, judgePaddedRevealFee }

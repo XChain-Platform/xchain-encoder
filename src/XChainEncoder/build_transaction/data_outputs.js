@@ -22,7 +22,7 @@ const bitcoin = require('bitcoinjs-lib');
 const TxSizeEstimator = require('../../build/tx_size_estimator')
 const { parseSatoshiAmount, assertPaymentOverDust } = require('../../common/validator')
 const { SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, Encoding } = require('../constants.js')
-const { resolveCallerAddress } = require('../request_resolution.js')
+const { resolveCallerAddress, callerPubkeyLength } = require('../request_resolution.js')
 const { emitP2shChunk, emitP2wshChunk } = require('./script_hash_legs.js')
 const { backstopReferenceFeePerBytes, feeForVsize, softDustSurchargeFor } = require('../fee_policy.js')
 const { softDustFloorFor, bareMultisigRelayDustFor } = require('../script_amount_helpers.js')
@@ -46,6 +46,8 @@ function prepareDataChunks(build){
     const preparedData = hasActionPayload
         ? this.prepareData(finalDataBuffer, encoding, pubkey, compressedPubKey)
         : { encoding: Encoding.OP_RETURN, dataBufferArray: [] }
+    // Carry the key length so the commit and the reveal price P2SH inputs alike.
+    preparedData.pubkeyLength = callerPubkeyLength(pubkey)
     Object.assign(build, { psbt, preparedData })
 }
 

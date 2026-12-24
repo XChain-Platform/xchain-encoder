@@ -205,18 +205,18 @@ class TxSizeEstimator {
         return 114
     }
     
-    static estimateP2shInputWithRedeem(redeemData){
+    static estimateP2shInputWithRedeem(redeemData, pubkeyLength = 33){
         // Outpoint (32 txid + 4 vout) + sequence (4) = 40 bytes
         // ScriptSig length varint: 1 byte for ScriptSig <253 bytes, 3 bytes for 253..65535
         // ScriptSig contents (the XChain reveal finalizer pushes sig, pubkey, then
         // the redeem script (see xchain-e2e-test xchainP2shFinalizer):
         //   - sig push:    1-byte opcode + 72 bytes (sig + sighash)
-        //   - pubkey push: 1-byte opcode + 33 bytes (compressed pubkey)
+        //   - pubkey push: 1-byte opcode + 33 bytes (compressed) or 65 (uncompressed)
         //   - redeem script push: 1 byte for <76, 2 bytes (OP_PUSHDATA1) for 76..255,
         //                         3 bytes (OP_PUSHDATA2) for 256..65535
         //   - redeem script bytes
         const sigPush      = 1 + 72                                   // 73
-        const pubkeyPush   = 1 + 33                                   // 34
+        const pubkeyPush   = 1 + pubkeyLength                         // 34 or 66
         const redeemPush   = compiledPushSize(redeemData.length) - redeemData.length
         const scriptSig    = sigPush + pubkeyPush + redeemPush + redeemData.length
         const scriptVarint = scriptSig < 253 ? 1 : 3
