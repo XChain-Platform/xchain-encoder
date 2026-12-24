@@ -95,8 +95,9 @@ const axios = require('axios');
         { name: 'brace-expansion', minSafe: [5, 0, 9], majorSeries: 5 },
         // Coupled to the entry above: brace-expansion 5.x dropped its CommonJS
         // default export, so minimatch must use the named expand import. The
-        // 11.0.9 floor also closes the globparts amplification advisory.
-        { name: 'minimatch', minSafe: [11, 0, 9], majorSeries: 11 },
+        // 11.0.10 floor also closes the globparts amplification and shared
+        // matcher cache advisories.
+        { name: 'minimatch', minSafe: [11, 0, 10], majorSeries: 11 },
         { name: 'axios', minSafe: [1, 18, 0], majorSeries: 1 },
         { name: 'js-yaml', minSafe: [4, 3, 1], majorSeries: 4 },
         { name: 'serialize-javascript', minSafe: [7, 0, 5], majorSeries: 7 },
