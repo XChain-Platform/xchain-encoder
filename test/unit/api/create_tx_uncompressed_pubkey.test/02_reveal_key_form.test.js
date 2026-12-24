@@ -21,6 +21,25 @@ const {
   fund, loadApp, p2pkhOf, psbtDigest, revealParams, signReveal, signedCommit, unloadApp
 } = require('./helpers/create_tx_app')
 
+// Requests a reveal by address, then the same reveal by key hex, and asserts which of them relays.
+async function checkRevealByAddress (app, coin, commit, params, relays) {
+  const address = p2pkhOf(app, UNCOMPRESSED).address
+  const { result, error } = await createTx(app, revealParams(commit, { pubkey: address, ...params }))
+  if (!error) {
+    const psbt = bitcoin.Psbt.fromHex(result.psbt, { network: app.encoder.network })
+    const { fee, owed } = signReveal({ psbt }, UNCOMPRESSED, coin.relay)
+    assert.ok(relays && fee >= owed, `not refused: the reveal pays ${fee} against a relay minimum of ${owed}`)
+  } else {
+    assert.ok(!relays, error.message)
+    assert.strictEqual(error.code, INVALID_PARAMS, error.message)
+    assert.match(error.message, /commit inputs do not show the public key.*send the public key hex/)
+  }
+
+  const reveal = await createOk(app, revealParams(commit, { pubkey: UNCOMPRESSED.hex, ...params }))
+  const { fee, owed } = signReveal(reveal, UNCOMPRESSED, coin.relay)
+  assert.ok(fee >= owed, `reveal pays ${fee} of ${owed}`)
+}
+
 // Coins of another key pay for the commit, so its inputs never show the key behind the address.
 forEachCoin('a reveal by address whose commit other coins paid for', (app, coin) => {
   const FUNDERS = { 'another key': KEY_03, 'another uncompressed key': FOREIGN_04, 'the compressed form of the key': KEY_02 }
@@ -36,20 +55,7 @@ forEachCoin('a reveal by address whose commit other coins paid for', (app, coin)
       it(`${name}, ${shape}: ${relays ? 'relays' : 'refuses'} at the relay rate, and the key hex builds a reveal that relays`, async () => {
         const commit = await foreignCommit(funder, { pubkey: address(), feePerKb: coin.relay, ...extra() })
         const params = { feePerKb: coin.relay, change: address(), ...extra() }
-        const { result, error } = await createTx(app, revealParams(commit, { pubkey: address(), ...params }))
-        if (!error) {
-          const psbt = bitcoin.Psbt.fromHex(result.psbt, { network: app.encoder.network })
-          const { fee, owed } = signReveal({ psbt }, UNCOMPRESSED, coin.relay)
-          assert.ok(relays && fee >= owed, `not refused: the reveal pays ${fee} against a relay minimum of ${owed}`)
-        } else {
-          assert.ok(!relays, error.message)
-          assert.strictEqual(error.code, INVALID_PARAMS, error.message)
-          assert.match(error.message, /commit inputs do not show the public key.*send the public key hex/)
-        }
-
-        const reveal = await createOk(app, revealParams(commit, { pubkey: UNCOMPRESSED.hex, ...params }))
-        const { fee, owed } = signReveal(reveal, UNCOMPRESSED, coin.relay)
-        assert.ok(fee >= owed, `reveal pays ${fee} of ${owed}`)
+        await checkRevealByAddress(app, coin, commit, params, relays)
       })
     }
 
@@ -66,20 +72,7 @@ forEachCoin('a reveal by address whose commit other coins paid for', (app, coin)
     it(`a commit made with the key hex, ${shape}: ${relays ? 'relays' : 'refuses'} the reveal by address at the relay rate`, async () => {
       const commit = await foreignCommit(KEY_03, { pubkey: UNCOMPRESSED.hex, feePerKb: coin.relay, ...extra() })
       const params = { feePerKb: coin.relay, change: address(), ...extra() }
-      const { result, error } = await createTx(app, revealParams(commit, { pubkey: address(), ...params }))
-      if (!error) {
-        const psbt = bitcoin.Psbt.fromHex(result.psbt, { network: app.encoder.network })
-        const { fee, owed } = signReveal({ psbt }, UNCOMPRESSED, coin.relay)
-        assert.ok(relays && fee >= owed, `not refused: the reveal pays ${fee} against a relay minimum of ${owed}`)
-      } else {
-        assert.ok(!relays, error.message)
-        assert.strictEqual(error.code, INVALID_PARAMS, error.message)
-        assert.match(error.message, /commit inputs do not show the public key.*send the public key hex/)
-      }
-
-      const reveal = await createOk(app, revealParams(commit, { pubkey: UNCOMPRESSED.hex, ...params }))
-      const { fee, owed } = signReveal(reveal, UNCOMPRESSED, coin.relay)
-      assert.ok(fee >= owed, `reveal pays ${fee} of ${owed}`)
+      await checkRevealByAddress(app, coin, commit, params, relays)
     })
   }
 
