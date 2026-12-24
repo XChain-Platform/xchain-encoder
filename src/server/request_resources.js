@@ -42,12 +42,28 @@ function rateLimitClientKey (req) {
 }
 
 const PREV_TX_REFUSALS = {
-    client: ['PREV_TX_CLIENT_LIMIT', 'This client holds its share of previous-transaction memory; retry after its other builds finish'],
-    global: ['PREV_TX_MEMORY_BUSY', 'The encoder is at its previous-transaction memory limit; retry shortly']
+    client: (limitBytes) => new OperationalError(
+        'PREV_TX_CLIENT_LIMIT',
+        'This client holds its share of previous-transaction memory; retry after its other builds finish',
+        { limitBytes }
+    ),
+    global: (limitBytes) => new OperationalError(
+        'PREV_TX_MEMORY_BUSY',
+        'The encoder is at its previous-transaction memory limit; retry shortly',
+        { limitBytes }
+    )
 }
 const PSBT_REFUSALS = {
-    client: ['PSBT_CLIENT_LIMIT', 'This client holds its share of PSBT response memory; read its other responses first'],
-    global: ['PSBT_MEMORY_BUSY', 'The encoder is at its PSBT response memory limit; retry shortly']
+    client: (limitBytes) => new OperationalError(
+        'PSBT_CLIENT_LIMIT',
+        'This client holds its share of PSBT response memory; read its other responses first',
+        { limitBytes }
+    ),
+    global: (limitBytes) => new OperationalError(
+        'PSBT_MEMORY_BUSY',
+        'The encoder is at its PSBT response memory limit; retry shortly',
+        { limitBytes }
+    )
 }
 
 // Read a byte or time setting: unset or malformed keeps the default, 0 disables it.
@@ -62,10 +78,10 @@ function limitSetting (raw, fallback) {
 function charge (pool, scope, bytes, limits, refusals) {
     const held = pool.byScope.get(scope) || 0
     if (limits.client > 0 && held + bytes > limits.client) {
-        throw new OperationalError(refusals.client[0], refusals.client[1], { limitBytes: limits.client })
+        throw refusals.client(limits.client)
     }
     if (limits.global > 0 && pool.total + bytes > limits.global) {
-        throw new OperationalError(refusals.global[0], refusals.global[1], { limitBytes: limits.global })
+        throw refusals.global(limits.global)
     }
     pool.total += bytes
     pool.byScope.set(scope, held + bytes)

@@ -109,7 +109,7 @@ npm run api
 | `ENCODER_MAX_PSBT_BYTES` | No | `10485760` | Maximum serialized bytes in each PSBT response field |
 | `ENCODER_MAX_PSBT_BYTES_PER_REQUEST` | No | `33554432` | Cumulative serialized PSBT bytes buffered by one HTTP request, including every batch element |
 | `ENCODER_MAX_PSBT_BYTES_PER_CLIENT` | No | `33554432` | Serialized PSBT bytes one client IP may hold across its unsent responses; above it, `PSBT_CLIENT_LIMIT`. `0` disables |
-| `ENCODER_MAX_INFLIGHT_PSBT_BYTES` | No | `134217728` | Global serialized PSBT bytes held by active HTTP responses |
+| `ENCODER_MAX_INFLIGHT_PSBT_BYTES` | No | `134217728` | Global serialized PSBT bytes held by active HTTP responses. Requests above it fail with `PSBT_MEMORY_BUSY` |
 | `ENCODER_RESPONSE_WRITE_TIMEOUT_MS` | No | `30000` | How long a response carrying PSBT bytes may take to drain after it is sent before the connection is closed and its bytes released. `0` disables |
 | `ENCODER_MAX_CONCURRENT_REQUESTS` | No | `50` | Global cap on requests served at once across all client IPs; excess gets an immediate 429 + `Retry-After` instead of queueing. `/status` and `/openrpc.json` are exempt, over `GET` or `HEAD`, in any letter case and with or without a trailing slash; `0` disables |
 | `ENCODER_MAX_CONCURRENT_PROBES` | No | `16` | Private concurrency reserve for the two exempt probe routes, so healthchecks stay answerable while the cap above sheds without becoming an uncapped bypass; `0` disables |
