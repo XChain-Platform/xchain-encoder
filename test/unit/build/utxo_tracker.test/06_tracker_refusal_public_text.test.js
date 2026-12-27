@@ -32,7 +32,8 @@ function stubTracker (sync, pages = []) {
 async function createTxError () {
   const build = { replacebyfee: false, p2shHash: null, p2shHex: null, options: {}, utxos: null, pubkey: ADDRESS }
   initInputState(build)
-  const encoder = { network: bitcoin.networks.regtest, utxoTrackerConnector: makeTracker() }
+  const encoder = { network: bitcoin.networks.regtest,
+    utxoTrackerConnector: makeTracker({ sleep: async () => {} }) }
   const steps = gatherUtxos.call(encoder, build)
   let step = steps.next()
   while (!step.done) {
@@ -47,10 +48,10 @@ async function createTxError () {
   throw new Error('expected input selection to refuse')
 }
 
-async function publicText (sync, pages) {
+async function publicText (sync, pages, expectedCode = 'UTXO_TRACKER_ERROR') {
   stubTracker(sync, pages)
   const err = await createTxError()
-  assert.strictEqual(err.xchainCode, 'UTXO_TRACKER_ERROR')
+  assert.strictEqual(err.xchainCode, expectedCode)
   return err.message
 }
 
@@ -72,7 +73,7 @@ describe('UtxoTracker refusals reach create_tx callers as encoder-written text',
   it('keeps the not-indexed and mempool refusals', async () => {
     assert.strictEqual(await publicText({ lag: null }),
       'utxo-tracker has not indexed any blocks yet; refusing to fetch UTXOs')
-    assert.strictEqual(await publicText({ ...SYNCED, mempool_ready: false }),
+    assert.strictEqual(await publicText({ ...SYNCED, mempool_ready: false }, [], 'UTXO_TRACKER_NOT_READY'),
       'utxo-tracker has not reconverged its mempool yet, so an already-spent confirmed output cannot be filtered; refusing to fetch UTXOs')
   })
 

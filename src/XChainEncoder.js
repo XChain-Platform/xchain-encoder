@@ -34,6 +34,7 @@ const { resolveTrackerProfile, assertRemoteTrackerConfigured } = require('./XCha
 const TxSizeEstimator = require("./build/tx_size_estimator")
 const { OperationalError } = require('./build/errors')
 const { upstreamErrorMessage } = require('./common/error_sanitize')
+const { currentRequestSignal } = require('./server/request_resources')
 const util = require('node:util');
 const config = require('./common/config');
 
@@ -85,10 +86,18 @@ async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
     // Attach before the early deadline check so a started step cannot reject unhandled.
     pending.catch(() => {})
     const remainingMs = deadlineAt - Date.now()
-    if (remainingMs <= 0) throw buildDeadlineError(deadlineMs, build)
+    if (remainingMs <= 0) {
+        const error = buildDeadlineError(deadlineMs, build)
+        build.deadlineController.abort(error)
+        throw error
+    }
     let timer
     const deadline = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(buildDeadlineError(deadlineMs, build)), remainingMs)
+        timer = setTimeout(() => {
+            const error = buildDeadlineError(deadlineMs, build)
+            build.deadlineController.abort(error)
+            reject(error)
+        }, remainingMs)
     })
     try {
         return await Promise.race([pending, deadline])
@@ -216,9 +225,15 @@ class XChainEncoder {
         // One state object carries this call's arguments and every value a later
         // step reads. Each step takes what it needs from it and writes back what it
         // set, and the steps run in the order the checks and emissions depend on.
+        const deadlineController = new AbortController()
+        const requestSignal = currentRequestSignal()
+        const signal = requestSignal
+            ? AbortSignal.any([deadlineController.signal, requestSignal]) : deadlineController.signal
         const build = { callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
             encoding, change, p2shHash, p2shHex, compressedPubKey,
-            unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options }
+            unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options,
+            deadlineAt, deadlineController, signal }
+        build.deadlineError = () => buildDeadlineError(this.createTxDeadlineMs, build)
         // The steps are generators that yield each node, tracker or payload
         // promise to this loop, so the build suspends only where it waits on a
         // value, once per wait, and runs without a break in between. That is

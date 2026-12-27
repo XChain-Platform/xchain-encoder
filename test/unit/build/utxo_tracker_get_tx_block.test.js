@@ -96,6 +96,22 @@ describe('get_tx_block tracker proxy results', function () {
   })
 })
 
+describe('get_tx_block tracker proxy cancellation', function () {
+  restoreAxiosPostAfterEachTest()
+
+  it('passes the caller abort signal to status and block lookup requests', async function () {
+    const requests = []
+    stubHealthyThenResult(null, requests)
+    const controller = new AbortController()
+    const tracker = new UtxoTracker('127.0.0.1', 18420)
+
+    await tracker.lookupTxBlock(TXID, { signal: controller.signal })
+
+    assert.deepStrictEqual(requests.map(request => request.options.signal),
+      [controller.signal, controller.signal])
+  })
+})
+
 describe('get_tx_block tracker proxy transport errors', function () {
   restoreAxiosPostAfterEachTest()
 

@@ -22,7 +22,10 @@ const axios = require('axios')
 const { getLogger } = require('../observability');
 const { knownTrackerReason, trackerErrorMessage, callerSafeError, trackerNumber, trackerBlockCount, logErrorOnce } = require('../common/error_sanitize');
 const logger = getLogger();
-const { isRemoteProfile, throwIfRefused, trackerUnreachableError, trackerSyncMissingError } = require('../XChainEncoder/trackerless_profile.js')
+const { OperationalError } = require('./errors')
+const { TrackerReadyWait } = require('./tracker_ready_wait')
+const { currentRequestSignal } = require('../server/request_resources')
+const { classifyRemoteSync, isRemoteProfile, trackerUnreachableError, trackerSyncMissingError } = require('../XChainEncoder/trackerless_profile.js')
 
 // How long to wait on the tracker before giving up on a request.
 const TRACKER_TIMEOUT = 15000
@@ -105,83 +108,17 @@ function trackerStoppedServing(later){
     return null
 }
 
-// Pre-flight: refuse to fetch UTXOs while the tracker is lagging the
-// chain tip. A stale UTXO view can select already-spent outputs and
-// produce transactions the network rejects, which would otherwise fail
-// silently. Converting this into an explicit, catchable error lets
-// callers (e.g. the oracle PRICE submission path) surface or retry.
-// Resolves to the status it judged, so a caller reuses it instead of another request.
-async function assertTrackerReady(tracker){
-    if (isRemoteProfile(tracker.profile)) return assertRemoteTrackerReady(tracker)
-    try {
-        const syncStatus = await tracker.getSyncStatus()
-        const lag = syncStatus.lag
-        if (lag === null || typeof lag === 'undefined') {
-            throw callerSafeError('utxo-tracker has not indexed any blocks yet; refusing to fetch UTXOs')
-        }
-        // Halt is a verdict the tracker publishes independently of `synced`: it
-        // has stopped polling on an unrecoverable reorg and its store is frozen,
-        // possibly mid-rollback. A frozen height whose lag still looked acceptable
-        // sailed past both checks below, so gate on it first.
-        if (syncStatus.halted === true) {
-            throw callerSafeError(`utxo-tracker is halted (${knownTrackerReason(syncStatus.halt_reason) || 'unrecoverable reorg'}); refusing to fetch UTXOs`)
-        }
-        // A negative lag means our committed tip is ABOVE the node's, i.e. the node
-        // reset or reindexed below us and those outputs sit in blocks it no longer
-        // recognizes. Checked here as well as at the tracker so an un-upgraded
-        // tracker still reporting synced:true cannot authorize selection over
-        // orphaned UTXOs (the fail-open boundary's own guard).
-        if (lag < 0) {
-            throw callerSafeError(`utxo-tracker is ${trackerBlockCount(-lag)} blocks ahead of the node (node reset or reorged below its tip); refusing to fetch UTXOs`)
-        }
-        // Delegate the sync verdict to the tracker, which computes `synced`
-        // against its own authoritative threshold. Avoids drift from keeping
-        // a local copy of the threshold here.
-        if (!syncStatus.synced) {
-            throw callerSafeError(`utxo-tracker is lagging by ${trackerBlockCount(lag)} blocks; refusing to fetch UTXOs`)
-        }
-        // Block sync flips true before the first mempool rebuild finishes, and until
-        // it does the empty mempool index cannot filter a confirmed output already
-        // spent in the node's mempool, so the fetch hands back unspendable inputs.
-        // Same refusal create_tx makes as UTXO_TRACKER_NOT_READY; strict === false
-        // keeps a tracker predating the field on the fail-open path.
-        // Ordered LAST of the three, most specific cause first, exactly as
-        // XChainEncoder.js orders its own gates: get_sync_status derives
-        // mempool_ready as `synced && isMempoolReconverged()`, so a merely
-        // lagging tracker de-asserts it too, and checking it first blamed
-        // mempool reconvergence for a fault that is really block lag.
-        if (syncStatus.mempool_ready === false) {
-            throw callerSafeError('utxo-tracker has not reconverged its mempool yet, so an already-spent confirmed output cannot be filtered; refusing to fetch UTXOs')
-        }
-        return syncStatus
-    } catch (error) {
-        logErrorOnce(logger, 'Error checking UTXO tracker sync status:', error);
-        throw error;
+function readOptions(options = {}){
+    return {
+        ...options,
+        signal: options.signal || currentRequestSignal(),
+        waitState: options.waitState || { didWait: false }
     }
-}
-
-// Remote profile: the tracker is mandatory, so a transport failure, an empty
-// status and every missing or negative freshness signal refuse with a typed code.
-async function assertRemoteTrackerReady(tracker){
-    let status
-    try {
-        status = await tracker.getSyncStatus()
-    } catch (error) {
-        logErrorOnce(logger, 'Error checking UTXO tracker sync status:', error);
-        throw error.syncMissing ? trackerSyncMissingError() : trackerUnreachableError(error)
-    }
-    try {
-        throwIfRefused(tracker.profile, status, tracker.maxLagBlocks)
-    } catch (error) {
-        logErrorOnce(logger, 'Error checking UTXO tracker sync status:', error);
-        throw error
-    }
-    return status
 }
 
 // One get_utxos page: `cursor` is the previous page's nextCursor, absent on
 // the first page. Returns the JSON-RPC response body as the tracker sent it.
-async function fetchUtxoPage(tracker, address, limit, cursor){
+async function fetchUtxoPage(tracker, address, limit, cursor, signal){
     const params = { address, limit }
     if (cursor !== undefined) {
         params.after = cursor
@@ -195,7 +132,8 @@ async function fetchUtxoPage(tracker, address, limit, cursor){
     };
 
     const response = await axios.post(tracker.url, data, {
-        timeout: TRACKER_TIMEOUT
+        timeout: TRACKER_TIMEOUT,
+        ...(signal ? { signal } : {})
     });
 
     return response.data;
@@ -285,7 +223,12 @@ function mergeUtxoPage(result, state, address, tracker){
     } else {
         assertSameSnapshot(state.firstPageSync, pageSync, address)
     }
-    throwIfRefused(tracker.profile, result.sync, tracker.maxLagBlocks)
+    const refusal = classifyRemoteSync(tracker.profile, result.sync, tracker.maxLagBlocks)
+    if (refusal) {
+        const error = new OperationalError(refusal.code, refusal.message, refusal.details || undefined)
+        error.mempoolNotReady = refusal.code === 'UTXO_TRACKER_NOT_READY'
+        throw error
+    }
     assertWithinUtxoCap(state.utxos.length + result.utxos.length, state.cap)
     appendPageUtxos(result.utxos, state.utxos)
     if (!result.nextCursor) return false
@@ -295,21 +238,28 @@ function mergeUtxoPage(result, state, address, tracker){
 }
 
 // Read every page at one snapshot, restarting from page 1 when the snapshot moves mid-fetch.
-async function fetchAllUtxoPages(tracker, address, cap){
-    for (let restarts = 0; ; restarts++) {
+async function fetchAllUtxoPages(tracker, address, cap, options){
+    let snapshotRestarts = 0
+    for (;;) {
         try {
-            return await fetchUtxoSnapshot(tracker, address, cap)
+            return await fetchUtxoSnapshot(tracker, address, cap, options.signal)
         } catch (error) {
-            if (!error.snapshotMoved || restarts >= MAX_SNAPSHOT_RESTARTS) throw error
+            if (error.mempoolNotReady && !options.waitState.didWait) {
+                options.waitState.didWait = true
+                await tracker.waitUntilReady(options)
+                continue
+            }
+            if (!error.snapshotMoved || snapshotRestarts >= MAX_SNAPSHOT_RESTARTS) throw error
+            snapshotRestarts++
         }
     }
 }
 
-async function fetchUtxoSnapshot(tracker, address, cap){
+async function fetchUtxoSnapshot(tracker, address, cap, signal){
     const state = { cap, cursor: undefined, firstPageSync: null, pageCount: 0, seenCursors: new Set(), utxos: [] }
     while (++state.pageCount <= MAX_UTXO_PAGES) {
         const pageLimit = Math.min(UTXO_PAGE_LIMIT, cap - state.utxos.length + 1)
-        const responseData = await fetchUtxoPage(tracker, address, pageLimit, state.cursor)
+        const responseData = await fetchUtxoPage(tracker, address, pageLimit, state.cursor, signal)
         const result = readUtxoResult(responseData)
         if (!mergeUtxoPage(result, state, address, tracker)) {
             return { ...result, utxos: state.utxos }
@@ -319,12 +269,13 @@ async function fetchUtxoSnapshot(tracker, address, cap){
 }
 
 class UtxoTracker {
-    constructor(url, port, profile, maxLagBlocks, maxUtxos) {
+    constructor(url, port, profile, maxLagBlocks, maxUtxos, waitOptions) {
         this.url = "http://"+url+":"+port
         this.port = port
         this.profile = profile
         this.maxLagBlocks = maxLagBlocks
         this.setMaxAddressUtxos(maxUtxos)
+        this.readyWait = new TrackerReadyWait(this, waitOptions)
     }
 
     setMaxAddressUtxos(maxUtxos) {
@@ -338,7 +289,7 @@ class UtxoTracker {
     // threshold); callers should rely on it rather than re-deriving a local
     // threshold. Throws on transport/HTTP/shape errors so callers can treat an
     // unreachable or malformed status response as "do not proceed".
-    async getSyncStatus() {
+    async getSyncStatus({ signal } = {}) {
         const data = {
             jsonrpc: '2.0',
             method: 'get_sync_status',
@@ -347,7 +298,8 @@ class UtxoTracker {
         };
 
         const response = await axios.post(this.url, data, {
-            timeout: TRACKER_TIMEOUT
+            timeout: TRACKER_TIMEOUT,
+            ...(signal ? { signal } : {})
         });
 
         const responseData = response.data;
@@ -361,16 +313,32 @@ class UtxoTracker {
         }
     }
 
-    async getTxBlock(txid) {
-        return (await this.lookupTxBlock(txid)).block
+    async waitUntilReady(options = {}) {
+        try {
+            return await this.readyWait.wait(readOptions(options))
+        } catch (error) {
+            logErrorOnce(logger, 'Error checking UTXO tracker sync status:', error)
+            if (isRemoteProfile(this.profile) && !error.operational) {
+                throw error.syncMissing ? trackerSyncMissingError() : trackerUnreachableError(error)
+            }
+            throw error
+        }
+    }
+
+    async getTxBlock(txid, options = {}) {
+        return (await this.lookupTxBlock(txid, options)).block
     }
 
     // { block, sync }: sync is the status the readiness gate read just before the
     // lookup, the pre-lookup snapshot a miss proof needs, at no extra request.
-    async lookupTxBlock(txid) {
-        const sync = await assertTrackerReady(this)
+    async lookupTxBlock(txid, options = {}) {
+        options = readOptions(options)
+        const sync = await this.waitUntilReady(options)
         const data = { jsonrpc: '2.0', method: 'get_tx_block', params: { txid }, id: 1 }
-        const responseData = (await axios.post(this.url, data, { timeout: TRACKER_TIMEOUT })).data
+        const responseData = (await axios.post(this.url, data, {
+            timeout: TRACKER_TIMEOUT,
+            ...(options.signal ? { signal: options.signal } : {})
+        })).data
 
         if (responseData && Object.prototype.hasOwnProperty.call(responseData, 'result')) {
             const result = responseData.result
@@ -381,10 +349,11 @@ class UtxoTracker {
         throw callerSafeError('Error getting transaction block: empty result')
     }
 
-    async getUtxosFromAddress(address) {
-        await assertTrackerReady(this)
+    async getUtxosFromAddress(address, options = {}) {
+        options = readOptions(options)
+        await this.waitUntilReady(options)
         try {
-            return await fetchAllUtxoPages(this, address, this.maxAddressUtxos)
+            return await fetchAllUtxoPages(this, address, this.maxAddressUtxos, options)
         } catch (error) {
             logErrorOnce(logger, 'Error fetching UTXOs:', error);
             throw error;

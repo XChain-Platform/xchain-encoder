@@ -62,11 +62,9 @@ function defineLagAndHaltRefusals () {
       return { data: { result: { utxos: [], sync: HEALTHY } } }
     }
 
-    await assert.rejects(
-      () => tracker().getUtxosFromAddress(ADDRESS),
-      err => err.operational === true && err.xchainCode === 'UTXO_TRACKER_NOT_READY'
-    )
-    assert.strictEqual(pageRequests, 1)
+    const result = await tracker().getUtxosFromAddress(ADDRESS)
+    assert.deepStrictEqual(result.utxos, [])
+    assert.strictEqual(pageRequests, 2)
   })
 
   it('refuses a page whose tracker halted after preflight', async () => {

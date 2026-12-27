@@ -98,6 +98,7 @@ function discharge (pool, scope, bytes) {
 function makeStore (resources = {}) {
     return {
         reservationScope: resources.reservationScope || DEFAULT_RESERVATION_SCOPE,
+        abortController: new AbortController(),
         psbtBytes: 0,
         ended: false,
         pending: 0
@@ -114,6 +115,9 @@ function settleStore (store) {
 }
 
 function endStore (store) {
+    if (!store.ended) {
+        store.abortController.abort(new OperationalError('REQUEST_CLOSED', 'The request ended while work was still pending'))
+    }
     store.ended = true
     settleStore(store)
 }
@@ -167,6 +171,10 @@ function requestResourceScope (req, res, next) {
 function currentReservationScope () {
     const store = storage.getStore()
     return store ? store.reservationScope : DEFAULT_RESERVATION_SCOPE
+}
+
+function currentRequestSignal () {
+    return storage.getStore()?.abortController.signal
 }
 
 // Run one build and its serialization as tracked request work. Previous-transaction
@@ -235,6 +243,7 @@ module.exports = {
     clientKeyFromIp,
     rateLimitClientKey,
     currentReservationScope,
+    currentRequestSignal,
     requestResourceScope,
     reservePsbtBytes,
     reservePrevTxBytes,

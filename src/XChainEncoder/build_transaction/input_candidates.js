@@ -22,7 +22,7 @@ const { validateUtxoEntry } = require('../../common/validator')
 const { OperationalError, ParamTypeError } = require('../../build/errors')
 const { upstreamErrorMessage } = require('../../common/error_sanitize')
 const { resolveCallerAddress } = require('../request_resolution.js')
-const { isRemoteProfile, throwIfRefused, trackerUnreachableError } = require('../trackerless_profile.js')
+const { classifyRemoteSync, isRemoteProfile, throwIfRefused, trackerUnreachableError } = require('../trackerless_profile.js')
 
 // Whether a candidate is still in the mempool. A missing confirmations field counts
 // as 0, the default validateUtxoEntry writes on the API and tracker paths; a library
@@ -119,12 +119,22 @@ function* gatherUtxos(build){
 }
 
 function* fetchTrackerUtxos(build){
-    const { pubkey } = build
+    const { pubkey, deadlineAt, deadlineError, signal } = build
     // Resolved outside the try so an unresolvable caller identity stays a -32602, not a tracker fault.
     const callerAddress = resolveCallerAddress(pubkey, this.network)
     let fetched
+    const waitState = { didWait: false }
+    const readOptions = { deadlineAt, deadlineError, signal, waitState }
     try {
-        fetched = (yield this.utxoTrackerConnector.getUtxosFromAddress(callerAddress))
+        for (;;) {
+            fetched = (yield this.utxoTrackerConnector.getUtxosFromAddress(callerAddress, readOptions))
+            const refusal = classifyRemoteSync(this.trackerProfile, fetched && fetched.sync,
+                this.maxUtxoTrackerLagBlocks)
+            if (refusal?.code !== 'UTXO_TRACKER_NOT_READY' || waitState.didWait ||
+                typeof this.utxoTrackerConnector.waitUntilReady !== 'function') break
+            waitState.didWait = true
+            yield this.utxoTrackerConnector.waitUntilReady(readOptions)
+        }
     } catch (err) {
         // The local cap refusal is permanent for this candidate set, not a
         // tracker outage. Preserve its registered non-retryable reason.
