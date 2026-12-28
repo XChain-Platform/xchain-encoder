@@ -74,7 +74,7 @@ describe('Category C: Obfuscation Round-Trip', () => {
       )
 
       // Extract the raw obfuscated data from the OP_RETURN
-      const opReturnOutput = result.psbt.txOutputs.find(o => o.value === 0)
+      const opReturnOutput = result.psbt.txOutputs.find(o => o.value === 0n)
       const decompiled = bitcoin.script.decompile(opReturnOutput.script)
       const obfuscatedData = decompiled[1]
 
@@ -105,7 +105,7 @@ describe('Category C: Obfuscation Round-Trip', () => {
         null, null, compressedPubKey, true, 0.00001
       )
 
-      const payload = extractMultisignPayload(result, TXID_MULTISIGN, encoder.dustAmount)
+      const payload = extractMultisignPayload(result, TXID_MULTISIGN, encoder.outputFloor)
       assert.strictEqual(payload.magic, MAGIC_WORD)
 
       // The decompiled data should contain our original string
@@ -142,7 +142,7 @@ describe('Category C: Obfuscation Round-Trip', () => {
       )
 
       // Extract OP_RETURN marker from tx2
-      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0)
+      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0n)
       assert.ok(markerOutput, 'tx2 should have OP_RETURN marker')
 
       const decompiled = bitcoin.script.decompile(markerOutput.script)
@@ -183,10 +183,10 @@ describe('Category C: Obfuscation Round-Trip', () => {
       )
 
       // Extract raw obfuscated data from both
-      const outputA = resultA.psbt.txOutputs.find(o => o.value === 0)
+      const outputA = resultA.psbt.txOutputs.find(o => o.value === 0n)
       const dataA = bitcoin.script.decompile(outputA.script)[1]
 
-      const outputB = resultB.psbt.txOutputs.find(o => o.value === 0)
+      const outputB = resultB.psbt.txOutputs.find(o => o.value === 0n)
       const dataB = bitcoin.script.decompile(outputB.script)[1]
 
       assert.ok(!dataA.equals(dataB),

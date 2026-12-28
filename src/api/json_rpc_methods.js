@@ -156,6 +156,7 @@ return {
         let params
         try {
             params = validator.validateAll(rawParams, { paymentOutputFloor: encoder.paymentOutputFloor }) // sub-dust payment: -32602
+            config.assertMainnetCrossChainOffersOpen(encoder, params)
         } catch (err) {
             // Only a ParamTypeError/ParamRangeError is a caller fault; any other throw is internal (-32603)
             throw toRpcError(err)

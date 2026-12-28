@@ -70,7 +70,7 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
       const result = await encoder.createTransaction(
         [utxo], address, null,
         action.data, null, null, false, null, address,
-        null, null, null, true, 0.00001
+        null, null, null, true, 2000
       )
       assert.ok(result.psbt)
     })
@@ -214,12 +214,12 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
 describe('Category H: Error Handling at Integration Boundaries', () => {
 
   describe('Custom dust parameter', () => {
-    it('overrides dust for MULTISIGN output value but not fee floor', async () => {
+    it('keeps a custom MULTISIGN dust value above the output safety floor', async () => {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = makeUtxo(NETWORK, TXID_MULTISIGN, 0, 100000000)
       const compressedPubKey = PUBKEY_BUF.toString('hex')
-      const customDust = 1234
+      const customDust = 1234000
       const MS_DATA = 'A'.repeat(59)
 
       const result = await encoder.createTransaction(
@@ -230,7 +230,7 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
       )
 
       // MULTISIGN output should use custom dust
-      const msOutput = result.psbt.txOutputs.find(o => o.value === customDust)
+      const msOutput = result.psbt.txOutputs.find(o => o.value === BigInt(customDust))
       assert.ok(msOutput, 'MULTISIGN output should use custom dust value')
     })
   })
@@ -250,12 +250,12 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
         [utxo], address, null,
         action.data, null, null, false, null, address,
         null, null, null,
-        true, 0.0000001, 100
+        true, 1000, 100
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      assert.ok(impliedFee >= encoder.dustAmount,
+      const impliedFee = 100000000n - changeOutput.value
+      assert.ok(impliedFee >= BigInt(encoder.dustAmount),
         `fee ${impliedFee} should be >= network dustAmount ${encoder.dustAmount}, not custom dust 100`)
     })
   })

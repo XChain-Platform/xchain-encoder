@@ -131,7 +131,7 @@ describe('Category F: Multi-Chain Network Configs', () => {
         const relayFloor = bareMultisigDust(output.script.length, chain.name)
         assert.strictEqual(encoder.dustAmount, chain.dustThreshold)
         assert.ok(encoder.outputFloor >= chain.dustThreshold)
-        assert.strictEqual(output.value, Math.max(encoder.outputFloor, relayFloor),
+        assert.strictEqual(output.value, BigInt(Math.max(encoder.outputFloor, relayFloor)),
           `${chain.name} MULTISIGN output should sit at max(outputFloor, bare-multisig relay floor)`)
         assert.ok(output.value >= relayFloor,
           `${chain.name} MULTISIGN output must not be relay dust`)
@@ -143,10 +143,10 @@ describe('Category F: Multi-Chain Network Configs', () => {
       const ltc = await buildMultisign('litecoin-regtest')
 
       // Bitcoin's 546 floor is below the relay formula, so the formula binds.
-      assert.strictEqual(btc.output.value, bareMultisigDust(btc.output.script.length))
+      assert.strictEqual(btc.output.value, BigInt(bareMultisigDust(btc.output.script.length)))
       // Litecoin relays dust at 30 per byte, so the same formula binds above its 5460 threshold.
-      assert.strictEqual(ltc.output.value, bareMultisigDust(ltc.output.script.length, 'litecoin-regtest'))
-      assert.strictEqual(ltc.output.value, 7860)
+      assert.strictEqual(ltc.output.value, BigInt(bareMultisigDust(ltc.output.script.length, 'litecoin-regtest')))
+      assert.strictEqual(ltc.output.value, 7860n)
       assert.ok(ltc.output.value > btc.output.value,
         'Litecoin dust should be higher than Bitcoin')
     })
@@ -222,12 +222,12 @@ describe('Category F: Multi-Chain Network Configs', () => {
       const result = await encoder.createTransaction(
         [utxo], address, null,
         action.data, null, null, false, null, address,
-        null, null, null, true, 0.0000001 // very low fee → will be floored
+        null, null, null, true, 1000 // low fee rate, then floored to the chain minimum
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
-      const impliedFee = 100000000 - changeOutput.value
-      assert.ok(impliedFee >= 5460,
+      const impliedFee = 100000000n - changeOutput.value
+      assert.ok(impliedFee >= 5460n,
         `Litecoin fee ${impliedFee} should be >= 5460 dust threshold`)
     })
   })

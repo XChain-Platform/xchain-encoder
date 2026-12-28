@@ -84,7 +84,7 @@ describe('Category E: Custom Outputs (COINPAY Integration)', () => {
       assert.strictEqual(outputs.length, 4)
 
       const customValues = outputs.filter(o =>
-        o.value === 500000 || o.value === 300000
+        o.value === 500000n || o.value === 300000n
       )
       assert.strictEqual(customValues.length, 2)
     })
@@ -124,10 +124,10 @@ describe('Category E: Custom Outputs (COINPAY Integration)', () => {
         .reduce((max, o) => o.value > max ? o.value : max, 0)
 
       // On Dogecoin a 500000-koinu payment sits under the 0.01 DOGE soft dust limit, so
-      // its fee carries the whole 1000000 limit on top of the explicit 10000 (1010000),
-      // where the build without it pays the 100000 dust floor. Change drops by the
-      // payment plus that 910000 fee difference.
-      assert.strictEqual(changeNoCustom - changeWithCustom, 500000 + (10000 + 1000000 - 100000),
+      // its fee carries the whole 1000000 limit on top of the 100000 base fee floor.
+      // The build without it pays the same base floor, so change drops by the payment
+      // plus the whole soft-dust surcharge.
+      assert.strictEqual(changeNoCustom - changeWithCustom, 500000n + 1000000n,
         'change should decrease by the custom output value plus its soft-dust surcharge')
     })
   })
@@ -185,7 +185,7 @@ describe('Category E: Custom Outputs (COINPAY Integration)', () => {
       // Same output SHAPE either way: the custom output is not emitted here.
       assert.strictEqual(withCustom.psbt.txOutputs.length, withoutCustom.psbt.txOutputs.length,
         'funding tx must not gain an output for a reveal-side customOutput')
-      assert.ok(!withCustom.psbt.txOutputs.some(o => o.value === CUSTOM_VALUE),
+      assert.ok(!withCustom.psbt.txOutputs.some(o => o.value === BigInt(CUSTOM_VALUE)),
         'the custom output belongs on the reveal, not on the funding tx')
 
       // The first funding output carries the folded value on top of a dust-floored
@@ -231,14 +231,14 @@ describe('Category E: Custom Outputs (COINPAY Integration)', () => {
       assert.strictEqual(reveal.psbt.txInputs.length, funding.psbt.txOutputs.length - 1,
         'reveal should spend exactly the funding tx data outputs (all but change)')
 
-      const customOut = reveal.psbt.txOutputs.find(o => o.value === CUSTOM_VALUE)
+      const customOut = reveal.psbt.txOutputs.find(o => o.value === BigInt(CUSTOM_VALUE))
       assert.ok(customOut, 'custom output should be present on the reveal')
       assert.strictEqual(
         bitcoin.address.fromOutputScript(customOut.script, encoder.network),
         address)
 
       // Paid exactly once across the pair.
-      assert.strictEqual(reveal.psbt.txOutputs.filter(o => o.value === CUSTOM_VALUE).length, 1)
+      assert.strictEqual(reveal.psbt.txOutputs.filter(o => o.value === BigInt(CUSTOM_VALUE)).length, 1)
     })
   })
 })
