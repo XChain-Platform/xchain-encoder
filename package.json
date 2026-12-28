@@ -1,14 +1,14 @@
 {
   "name": "xchain-encoder",
   "description": "xchain-encoder encodes XChain Platform ACTION commands into blockchain transactions.",
-  "version": "1.0.6",
+  "version": "1.0.13",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "https://github.com/XChain-Platform/xchain-encoder.git"
   },
   "dependencies": {
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "bip32": "5.0.1",
     "bip39": "^3.1.2",
     "bitcoinjs-lib": "7.0.5",
@@ -71,7 +71,7 @@
   },
   "overrides": {
     "brace-expansion": "^5.0.9",
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "glob": "^14.0.6",
     "ajv": "^8.18.0",
     "eslint": {

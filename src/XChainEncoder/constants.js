@@ -124,9 +124,9 @@ const BURN_BACKSTOP_MULTIPLIER = 100
 // How long a selected outpoint stays reserved against concurrent selection.
 // Long enough for a caller to sign and broadcast, short enough that an
 // abandoned selection auto-releases without operator intervention. In-memory
-// and best-effort only (the encoder is a single stateless process): this
-// narrows, but cannot fully close, a same-address double-spend race. See the
-// reservation helpers and the selection loop.
+// and best-effort only (the encoder is a single stateless process): this narrows
+// a same-address double-spend race within one client key. Different client keys
+// are deliberately isolated and do not see each other's reservations.
 const RESERVATION_TTL_MS = 5 * 60 * 1000
 
 const Encoding = {

@@ -57,6 +57,20 @@ describe('UtxoTracker.getUtxosFromAddress()', () => {
     assert.strictEqual(capturedPayload.params.address, ADDRESS)
     assert.strictEqual(typeof capturedPayload.params.limit, 'number', 'params must include a numeric limit for pagination')
   })
+
+  it('passes the caller abort signal to status and UTXO page requests', async () => {
+    const signals = []
+    axios.post = async (url, data, options) => {
+      signals.push(options.signal)
+      if (data.method === 'get_sync_status') {
+        return { data: { result: { lag: 0, synced: true } } }
+      }
+      return { data: { result: { utxos: [makeUtxo()] } } }
+    }
+    const controller = new AbortController()
+    await makeTracker().getUtxosFromAddress(ADDRESS, { signal: controller.signal })
+    assert.deepStrictEqual(signals, [controller.signal, controller.signal])
+  })
 })
 
 describe('UtxoTracker.getUtxosFromAddress()', () => {
@@ -183,18 +197,13 @@ describe('UtxoTracker.getUtxosFromAddress()', () => {
   // lag 0 with synced:true the tracker can still hand back a confirmed output already
   // spent in the node's mempool, which its empty index cannot filter.
   it('throws when the tracker has not reconverged its mempool, even at lag 0', async () => {
-    let callCount = 0
     axios.post = async () => {
-      callCount++
-      if (callCount === 1) {
-        return { data: { result: { lag: 0, synced: true, mempool_ready: false } } }
-      }
-      return { data: { result: { utxos: [] } } }
+      return { data: { result: { lag: 0, synced: true, mempool_ready: false } } }
     }
-    const t = makeTracker()
+    const t = makeTracker({ sleep: async () => {} })
     await assert.rejects(
       () => t.getUtxosFromAddress(ADDRESS),
-      /has not reconverged its mempool/
+      err => err.xchainCode === 'UTXO_TRACKER_NOT_READY' && /has not reconverged its mempool/.test(err.message)
     )
   })
 

@@ -62,6 +62,8 @@ const axios = require('axios');
     // interceptor config cloning, and a form-serializer maxDepth bypass. Unlike
     // the rest of this list axios is a direct runtime dependency of most
     // services, so it is pinned in dependencies rather than through overrides.
+    // 1.22.0 is the floor because it also stops a slash-only baseURL from
+    // sending a request to another host.
     //
     // js-yaml <4.3.1: merge-key ("<<") chains expand quadratically, so a small
     // document forces unbounded CPU. Dev-only here, via mocha's config loader.
@@ -95,9 +97,10 @@ const axios = require('axios');
         { name: 'brace-expansion', minSafe: [5, 0, 9], majorSeries: 5 },
         // Coupled to the entry above: brace-expansion 5.x dropped its CommonJS
         // default export, so minimatch must use the named expand import. The
-        // 11.0.9 floor also closes the globparts amplification advisory.
-        { name: 'minimatch', minSafe: [11, 0, 9], majorSeries: 11 },
-        { name: 'axios', minSafe: [1, 18, 0], majorSeries: 1 },
+        // 11.0.10 floor also closes the globparts amplification and shared
+        // matcher cache advisories.
+        { name: 'minimatch', minSafe: [11, 0, 10], majorSeries: 11 },
+        { name: 'axios', minSafe: [1, 22, 0], majorSeries: 1 },
         { name: 'js-yaml', minSafe: [4, 3, 1], majorSeries: 4 },
         { name: 'serialize-javascript', minSafe: [7, 0, 5], majorSeries: 7 },
         { name: 'shell-quote', minSafe: [1, 9, 0], majorSeries: 1 },
@@ -200,8 +203,8 @@ describe('Security: remediated dependency advisories @regression @tier4', functi
         if (!lockEntries('axios').length) return this.skip();
 
         assert.ok(axios.VERSION, 'axios did not expose a VERSION');
-        assert.ok(cmp(parse(axios.VERSION), [1, 18, 0]) >= 0,
-            `installed axios is ${axios.VERSION}, inside the vulnerable range (fixed in 1.18.0)`);
+        assert.ok(cmp(parse(axios.VERSION), [1, 22, 0]) >= 0,
+            `installed axios is ${axios.VERSION}, inside the vulnerable range (fixed in 1.22.0)`);
     });
 });
 }

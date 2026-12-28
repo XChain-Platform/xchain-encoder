@@ -17,6 +17,7 @@ const { OperationalError, ParamTypeError, ParamRangeError } = require('../../bui
 const { TAPROOT_LEAF_VERSION, Encoding, SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, MAX_SAFE_SATOSHI_BIG, logger } = require('../constants.js')
 const { envelopeTapLeafHash } = require('../script_amount_helpers.js')
 const { backstopReferenceFeePerBytes, feeForVsize } = require('../fee_policy.js')
+const { validateDust } = require('../../common/validator/fee_and_utxo_checks.js')
 
 function hasUnlockingData(input){
     return input.script.length > 0 || input.witness.length > 0
@@ -59,6 +60,10 @@ function exactCommitValue(raw){
 function bindSignedCommitValue(build, tx, commitVout){
     const context = build.envelopeContext
     const actualValue = exactCommitValue(tx.outs[commitVout].value)
+    const commitDust = build.options.envelopeDust === undefined
+        ? null : validateDust(build.options.envelopeDust, 'options.envelopeDust')
+    build.envelopeDustMismatch = commitDust !== null && commitDust !== build.finalDust
+        ? { commitDust, revealDust: build.finalDust } : null
     const pad = context.revealPadNeeded ? this.outputFloor : 0
     const fundedFee = actualValue - build.finalDust - pad
     const relayFee = feeForVsize(context.revealVsize, build.relayFeePerKb / 1000, SATOSHI_UNIT)
@@ -101,7 +106,7 @@ function prepareTwoStepReveal(build){
             'ENVELOPE_COMMIT_OUTPOINT_RESERVED',
             `envelope commit output ${outpoint} is reserved by another transaction built inside the ` +
                 'reservation window (a reveal already built from this commit, an envelope cancel, or any ' +
-                'create_tx that selected it); broadcast that transaction, release its reservation, or wait ' +
+                'create_tx from this same client that selected it); broadcast that transaction, release its reservation, or wait ' +
                 'for the reservation to lapse',
             { outpoint }
         )
@@ -123,6 +128,7 @@ function envelopeRecord(envelopeContext, commitTxid, commitVout, controlBlock){
         internalPubkey: envelopeContext.internalPubkey.toString('hex'),
         tapleafHash: envelopeTapLeafHash(envelopeContext.envelopeScript).toString('hex'),
         controlBlock: controlBlock.toString('hex'),
+        dust: envelopeContext.dust,
         revealFee: envelopeContext.revealFee
     }
     if (commitTxid) record.commitTxid = commitTxid
@@ -168,12 +174,21 @@ function finishTwoStepReveal(build){
     const duplicateRecord = this.refuseDuplicateBuild(psbt, Date.now(), build.callReservations.scope)
     build.callReservations.buildTxid = duplicateRecord.txid
     build.callReservations.buildKey = duplicateRecord.buildKey
-    return {
+    const result = {
         psbt,
         encoding: Encoding.TAPROOT,
         carrierScripts: [envelopeContext.envelopeScript.toString('hex')],
         envelope: envelopeRecord(envelopeContext, commitTxid, commitVout, controlBlock)
     }
+    if (build.envelopeDustMismatch){
+        const { commitDust, revealDust } = build.envelopeDustMismatch
+        const direction = revealDust < commitDust
+            ? `${commitDust - revealDust} satoshis becomes additional reveal miner fee`
+            : `the reveal miner fee is reduced by ${revealDust - commitDust} satoshis`
+        result.warnings = [{ code: 'ENVELOPE_DUST_MISMATCH', message:
+            `reveal dust ${revealDust} differs from commit envelope dust ${commitDust}; ${direction}` }]
+    }
+    return result
 }
 
 module.exports = { prepareTwoStepReveal, finishTwoStepCommit, finishTwoStepReveal }

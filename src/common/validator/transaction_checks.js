@@ -78,6 +78,16 @@ function validateCreateTxOptions(options) {
             throw new ParamTypeError('options.envelopeCommitHex must be an even-length hex string')
         }
     }
+    if (options.envelopeDust !== undefined) {
+        if (options.envelopeCommitHex === undefined) {
+            throw new ParamTypeError('options.envelopeDust is only valid with options.envelopeCommitHex')
+        }
+        const envelopeDust = validateDust(options.envelopeDust, 'options.envelopeDust')
+        if (envelopeDust === null) {
+            throw new ParamTypeError('options.envelopeDust must be a valid integer')
+        }
+        options.envelopeDust = envelopeDust
+    }
     return options
 }
 
@@ -140,7 +150,7 @@ function validateCompressedPubKey(compressedPubKey) {
 // Shape-only address check (non-empty string, capped at 100 chars). Shared
 // core for every address-shaped field: the get_utxos address param,
 // validateChange, validatePubkey (params.pubkey is a sender address or a
-// compressed pubkey hex), and customOutputs[].address / feeQuote.address.
+// pubkey hex), and customOutputs[].address / feeQuote.address.
 // Network validity (base58/bech32 decoding) is checked at the encoder entry by
 // assertAddressOnNetwork, since this module stays network-agnostic; this
 // just sheds obvious garbage (non-strings, empty, oversized) with a
@@ -228,8 +238,9 @@ function validateEncodingRequirements(encoding, compressedPubKey, p2shHash, pubk
         throw new ParamTypeError('TAPROOT encoding does not use the p2shHash reveal flow; one create_tx call returns the commit and reveal PSBTs together')
     }
 
-    if (options && (options.twoStepEnvelope !== undefined || options.envelopeCommitHex !== undefined) && encoding !== 'TAPROOT') {
-        throw new ParamTypeError('options.twoStepEnvelope and options.envelopeCommitHex are only valid with TAPROOT encoding')
+    if (options && (options.twoStepEnvelope !== undefined || options.envelopeCommitHex !== undefined ||
+        options.envelopeDust !== undefined) && encoding !== 'TAPROOT') {
+        throw new ParamTypeError('options.twoStepEnvelope, options.envelopeCommitHex and options.envelopeDust are only valid with TAPROOT encoding')
     }
 
     // docs/openrpc.json marks pubkey required:true. A missing pubkey otherwise

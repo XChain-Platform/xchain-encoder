@@ -60,7 +60,7 @@ describe('Encoder input validator', function () {
     describe('validateAll options params', function () {
         it('keeps the allow-list equal to the published create_tx options', function () {
             assert.deepStrictEqual([...VALID_CREATE_TX_OPTIONS].sort(),
-                ['envelopeCommitHex', 'exactInputs', 'signerSupportsTapscript', 'twoStepEnvelope']);
+                ['envelopeCommitHex', 'envelopeDust', 'exactInputs', 'signerSupportsTapscript', 'twoStepEnvelope']);
             const createTx = spec.methods.find((method) => method.name === 'create_tx');
             const description = createTx.params.find((param) => param.name === 'options').schema.description;
             for (const key of VALID_CREATE_TX_OPTIONS) assert.ok(description.includes(key), key);

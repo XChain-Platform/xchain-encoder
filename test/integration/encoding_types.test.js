@@ -55,7 +55,7 @@ describe('Category B: Encoding Type Integration', () => {
 
       assert.strictEqual(result.encoding, 'OP_RETURN')
 
-      const opReturnOutput = result.psbt.txOutputs.find(o => o.value === 0)
+      const opReturnOutput = result.psbt.txOutputs.find(o => o.value === 0n)
       assert.ok(opReturnOutput, 'should have an OP_RETURN output')
       assert.strictEqual(opReturnOutput.script[0], bitcoin.opcodes.OP_RETURN)
 
@@ -168,7 +168,7 @@ describe('Category B: Encoding Type Integration', () => {
       assert.ok(tx2Result.psbt.data.inputs.length >= 1)
 
       // tx2 should have an OP_RETURN marker output with value 0
-      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0)
+      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0n)
       assert.ok(markerOutput, 'tx2 should have OP_RETURN marker')
       assert.strictEqual(markerOutput.script[0], bitcoin.opcodes.OP_RETURN)
     })
@@ -286,7 +286,7 @@ describe('Category B: Encoding Type Integration', () => {
       assert.strictEqual(decompiled[1], bitcoin.opcodes.OP_DROP)
 
       // tx2 should have OP_RETURN marker
-      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0)
+      const markerOutput = tx2Result.psbt.txOutputs.find(o => o.value === 0n)
       assert.ok(markerOutput, 'tx2 should have OP_RETURN marker')
     })
   })
@@ -311,11 +311,11 @@ describe('Category B: Encoding Type Integration', () => {
 
       assert.strictEqual(result.encoding, 'MULTISIGN')
 
-      // Find the multisig output (value = dustAmount)
+      // Find the multisig output at the authored-output safety floor.
       const msOutput = result.psbt.txOutputs.find(o =>
-        o.value === encoder.dustAmount
+        o.value === BigInt(encoder.outputFloor)
       )
-      assert.ok(msOutput, 'should have a multisig output at dust value')
+      assert.ok(msOutput, 'should have a multisig output at the output floor')
 
       // Decompile: OP_1 <pk1> <pk2> <pk3> OP_3 OP_CHECKMULTISIG
       const decompiled = bitcoin.script.decompile(msOutput.script)
@@ -348,7 +348,7 @@ describe('Category B: Encoding Type Integration', () => {
       )
 
       const msOutput = result.psbt.txOutputs.find(o =>
-        o.value === encoder.dustAmount
+        o.value === BigInt(encoder.outputFloor)
       )
       const decompiled = bitcoin.script.decompile(msOutput.script)
       assert.deepStrictEqual(decompiled[3], PUBKEY_BUF)

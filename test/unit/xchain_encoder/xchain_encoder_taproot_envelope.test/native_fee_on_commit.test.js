@@ -62,8 +62,9 @@ describe('XChainEncoder TAPROOT native fee placement', function () {
     const utxos = [makeSegwitUtxo(network, TXID, 0, 10000000)]
     const raw = crypto.randomBytes(9000).toString('binary')
     const result = await encoder.createTransaction(
-      utxos, caller, [{ address: FEE_ADDR, value: 5000 }], 'FILE|0|envelope-test', raw,
-      null, false, 'TAPROOT', caller, null, null, PUBKEY_HEX)
+      utxos, caller, null, 'FILE|0|envelope-test', raw,
+      null, false, 'TAPROOT', caller, null, null, PUBKEY_HEX,
+      true, null, null, { address: FEE_ADDR, amount: 5000 })
 
     assert.notStrictEqual(FEE_ADDR, caller)
     assert.strictEqual(result.encoding, 'TAPROOT')
@@ -85,5 +86,50 @@ describe('XChainEncoder TAPROOT native fee placement', function () {
 
     assert.strictEqual(outputsPaying(result.psbt, FEE_ADDR).length, 0)
     assert.strictEqual(outputsPaying(result.revealPsbt, FEE_ADDR).length, 0)
+  })
+
+  it('keeps AUTO off TAPROOT when a caller payment is present', async function () {
+    const encoder = makeEncoder()
+    const network = encoder.network
+    const caller = callerAddress(network)
+    const result = await encoder.createTransaction(
+      [makeSegwitUtxo(network, TXID, 0, 10000000)], caller,
+      [{ address: FEE_ADDR, value: 5000 }], 'FILE|0|payment-guard', crypto.randomBytes(1000).toString('binary'),
+      null, false, 'AUTO', caller, null, null, PUBKEY_HEX,
+      true, null, null, null, false, false, { signerSupportsTapscript: true })
+
+    assert.strictEqual(result.encoding, 'P2WSH')
+    assert.strictEqual(outputsPaying(result.psbt, FEE_ADDR).length, 0)
+  })
+})
+
+describe('XChainEncoder TAPROOT native fee placement', function () {
+  it('refuses explicit TAPROOT caller payments before building a commit', async function () {
+    const encoder = makeEncoder()
+    const network = encoder.network
+    const caller = callerAddress(network)
+    const build = (options) => encoder.createTransaction(
+      [makeSegwitUtxo(network, TXID, 0, 10000000)], caller,
+      [{ address: FEE_ADDR, value: 5000 }], 'FILE|0|payment-guard', crypto.randomBytes(1000).toString('binary'),
+      null, false, 'TAPROOT', caller, null, null, PUBKEY_HEX,
+      true, null, null, null, false, false, options)
+
+    await assert.rejects(build(null), /TAPROOT encoding cannot carry customOutputs\[0\]/)
+    await assert.rejects(build({ twoStepEnvelope: true }), /payments on the envelope commit are never credited/)
+    assert.strictEqual(encoder.outpointReservations.size, 0)
+  })
+
+  it('refuses an oversized AUTO payment instead of placing it on TAPROOT', async function () {
+    const encoder = makeEncoder()
+    const network = encoder.network
+    const caller = callerAddress(network)
+    await assert.rejects(
+      encoder.createTransaction(
+        [makeSegwitUtxo(network, TXID, 0, 10000000)], caller,
+        [{ address: FEE_ADDR, value: 5000 }], 'FILE|0|payment-guard', crypto.randomBytes(9000).toString('binary'),
+        null, false, 'AUTO', caller, null, null, PUBKEY_HEX,
+        true, null, null, null, false, false, { signerSupportsTapscript: true }),
+      /exceeds maximum 8192 bytes/
+    )
   })
 })

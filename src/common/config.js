@@ -31,6 +31,7 @@
 
 const { VALIDATOR_WIRE_FORMATS, isValidatorWireAction } = require('../protocol/validator_wire_actions')
 const { isPrelaunchSeedSource } = require('./prelaunch_seed_sources')
+const { OperationalError } = require('../build/errors')
 
 const config = {
     // codemod:env-entries
@@ -107,9 +108,44 @@ function assertNotMainnetPrelaunch(encoder, params, source, coin, now = Date.now
     throw e
 }
 
+// Unix time from which a mainnet encoder builds cross-chain orders and swaps.
+// This stays closed until the indexer has a consensus-safe reopening height.
+const MAINNET_CROSS_CHAIN_OFFERS_TS = 9999999999
+
+function normalizedWireField(value) {
+    return String(value == null ? '' : value).trim().toUpperCase()
+}
+
+// Refuse only new ORDER and SWAP offers whose give and get coins name different
+// chains. Cancels and edits have no get coin. XBRIDGE is a separate action.
+function assertMainnetCrossChainOffersOpen(encoder, params, now = Date.now) {
+    if (encoder.consensusNetwork !== 'mainnet' ||
+        Math.floor(now() / 1000) >= MAINNET_CROSS_CHAIN_OFFERS_TS) return
+
+    const data = Buffer.isBuffer(params.data) ? params.data.toString('utf8') : String(params.data || '')
+    const commands = data.split(';').map(command => command.split('|'))
+    const isBatch = normalizedWireField(commands[0][0]) === 'BATCH'
+    // BATCH|VERSION|COMMAND;COMMAND: the first command follows the two batch fields.
+    if (isBatch) commands[0] = commands[0].slice(2)
+
+    const closed = (isBatch ? commands : commands.slice(0, 1)).find(fields => {
+        const action = normalizedWireField(fields[0])
+        const giveCoin = normalizedWireField(fields[2])
+        const getCoin = normalizedWireField(fields[6])
+        return (action === 'ORDER' || action === 'SWAP') && Number(fields[1]) === 0 &&
+            giveCoin && getCoin && giveCoin !== getCoin
+    })
+    if (!closed) return
+
+    throw new OperationalError('MAINNET_CROSS_CHAIN_OFFERS_CLOSED',
+        'Orders and swaps between two chains are not open on mainnet yet',
+        { action: normalizedWireField(closed[0]) })
+}
+
 module.exports = config;
 Object.defineProperties(config, {
     MAINNET_LAUNCH_TS: { value: MAINNET_LAUNCH_TS },
     VALIDATOR_WIRE_FORMATS: { value: VALIDATOR_WIRE_FORMATS },
     assertNotMainnetPrelaunch: { value: assertNotMainnetPrelaunch },
+    assertMainnetCrossChainOffersOpen: { value: assertMainnetCrossChainOffersOpen },
 })

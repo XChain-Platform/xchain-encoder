@@ -237,9 +237,9 @@ function refuseUnsignableInput(preparedData, nextUtxo, options){
 
 // True when another build holds this candidate; otherwise claims it for this build.
 function skipReservedInput(callReservations, nextUtxo, exactInputs, firstReservedOutpoint, now){
-    // Double-spend guard: skip any outpoint another create_tx claimed
-    // within RESERVATION_TTL_MS, and reserve the ones we take. Two
-    // calls for one address would otherwise both pick the largest
+    // Double-spend guard: skip any outpoint another create_tx from the same
+    // client key claimed within RESERVATION_TTL_MS, and reserve the ones we take. Two
+    // same-client calls for one address would otherwise both pick the largest
     // UTXOs and build conflicting double-spends (or, with identical
     // outputs, the identical transaction). Reserve synchronously here
     // (before the getTransactionHex await below) so a concurrent call
@@ -249,7 +249,7 @@ function skipReservedInput(callReservations, nextUtxo, exactInputs, firstReserve
     // so a chained send re-supplies the input the previous build took.
     // A caller that truly wants to respend a reserved input (an RBF
     // bump) waits out the TTL or restarts the encoder; that is the
-    // price of never building the same spend twice.
+    // price of not building the same-client spend twice.
     // Exact-input mode settled reservations up front: it claimed every
     // named outpoint, or refused the build. Re-checking here would see
     // this call's OWN claims and skip the whole set.

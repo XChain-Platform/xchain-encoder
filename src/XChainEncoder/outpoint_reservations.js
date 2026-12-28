@@ -22,16 +22,8 @@ const crypto = require('crypto');
 const bitcoin = require('bitcoinjs-lib');
 const { OperationalError, ParamTypeError } = require('../build/errors')
 const { RESERVATION_TTL_MS } = require('./constants.js')
-const config = require('../common/config')
 const { DEFAULT_RESERVATION_SCOPE } = require('../server/request_resources')
-
-const DEFAULT_MAX_RESERVED_OUTPOINTS_PER_SCOPE = 5000
-const DEFAULT_MAX_RESERVATIONS = 200000
-
-function positiveInteger(raw, fallback) {
-    const value = Number(raw)
-    return Number.isSafeInteger(value) && value > 0 ? value : fallback
-}
+const reservationQuota = require('./reservation_quota.js')
 
 function reservationKey(scope, outpoint) {
     if (!scope || scope === DEFAULT_RESERVATION_SCOPE) return outpoint
@@ -54,6 +46,7 @@ function deleteReservationEntry(encoder, key) {
     const remaining = Math.max(0, (encoder.reservationCounts.get(scope) || 0) - 1)
     if (remaining === 0) encoder.reservationCounts.delete(scope)
     else encoder.reservationCounts.set(scope, remaining)
+    reservationQuota.removeUnverified(encoder, key, scope)
     return true
 }
 
@@ -76,14 +69,14 @@ module.exports = {
         }
     },
 
-    // Refuse to hand back a transaction identical to one built within the
-    // reservation window, then record this one. Identity is the UNSIGNED txid
+    // Refuse to hand a client a transaction identical to one that same client
+    // built within the reservation window, then record this one. Identity is the UNSIGNED txid
     // (inputs, outputs, version, locktime): a rebuild that changes any of those
     // (an RBF bump, a different amount, a different input) is a different
     // transaction and passes. The outpoint reservations normally stop an
     // identical rebuild one layer earlier (every input is still reserved), so
     // this only fires when those were bypassed or cleared; it exists so the
-    // "same txid twice" failure can never present as two successes again.
+    // same-client "same txid twice" failure cannot present as two successes.
     refuseDuplicateBuild(psbt, now, scope = DEFAULT_RESERVATION_SCOPE) {
         this.evictExpiredRecentBuilds(now)
         const unsignedTx = bitcoin.Transaction.fromBuffer(psbt.data.globalMap.unsignedTx.toBuffer())
@@ -107,8 +100,8 @@ module.exports = {
         return { txid, buildKey }
     },
 
-    // A reserved outpoint is one an in-flight selection has claimed and not yet
-    // released. Expired entries are treated as free and lazily evicted here.
+    // A reserved outpoint is one this client key has claimed and not yet released.
+    // Expired entries are treated as free and lazily evicted here.
     isOutpointReserved(key, now, scope = DEFAULT_RESERVATION_SCOPE) {
         const scopedKey = reservationKey(scope, key)
         const expiry = this.outpointReservations.get(scopedKey)
@@ -126,32 +119,40 @@ module.exports = {
 
     // Returns the expiry it wrote, which doubles as this claim's ownership stamp
     // (see releaseCallReservations).
-    reserveOutpoint(key, now, scope = DEFAULT_RESERVATION_SCOPE) {
-        if (!this.reservationCounts) this.reservationCounts = new Map()
+    reserveOutpoint(key, now, scope = DEFAULT_RESERVATION_SCOPE, unverified = false) {
+        reservationQuota.initialize(this)
         const scopedKey = reservationKey(scope, key)
         const expiry = now + RESERVATION_TTL_MS
         if (!this.outpointReservations.has(scopedKey)) {
             const scopeCount = this.reservationCounts.get(scope) || 0
-            const scopeLimit = positiveInteger(
-                config.ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE,
-                DEFAULT_MAX_RESERVED_OUTPOINTS_PER_SCOPE
-            )
-            if (scopeCount >= scopeLimit) {
+            const limits = reservationQuota.limits()
+            const unverifiedCount = this.unverifiedReservationCounts.get(scope) || 0
+            if (unverified && unverifiedCount >= limits.unverified) {
                 throw new OperationalError(
                     'RESERVATION_LIMIT',
-                    `This client already holds the maximum ${scopeLimit} live input reservations`,
-                    { maximum: scopeLimit }
+                    `This client reached its unverified input reservation share of ${limits.unverified}; ` +
+                        'let the encoder fetch its confirmed UTXO view, release reservations, or retry shortly',
+                    { limit: 'unverified_client_share', maximum: limits.unverified }
                 )
             }
-            const globalLimit = positiveInteger(config.ENCODER_MAX_RESERVATIONS, DEFAULT_MAX_RESERVATIONS)
-            if (this.outpointReservations.size >= globalLimit) {
+            if (scopeCount >= limits.scope) {
                 throw new OperationalError(
                     'RESERVATION_LIMIT',
-                    'The encoder reservation table is full; release reservations or retry shortly',
-                    { maximum: globalLimit }
+                    `This client reached its input reservation share of ${limits.scope}; ` +
+                        'release reservations or retry shortly',
+                    { limit: 'client_share', maximum: limits.scope }
+                )
+            }
+            if (this.outpointReservations.size >= limits.global) {
+                throw new OperationalError(
+                    'RESERVATION_LIMIT',
+                    `The encoder reservation table reached its global limit of ${limits.global}; ` +
+                        'release reservations or retry shortly',
+                    { limit: 'global', maximum: limits.global }
                 )
             }
             this.reservationCounts.set(scope, scopeCount + 1)
+            if (unverified) reservationQuota.recordUnverified(this, scopedKey, scope, unverifiedCount)
         }
         this.outpointReservations.set(scopedKey, expiry)
         return expiry
@@ -161,7 +162,7 @@ module.exports = {
     // own ledger, so a later throw can hand it back.
     claimOutpoint(callReservations, key, now) {
         const scope = callReservations.scope || DEFAULT_RESERVATION_SCOPE
-        const expiry = this.reserveOutpoint(key, now, scope)
+        const expiry = this.reserveOutpoint(key, now, scope, callReservations.verified !== true)
         const claim = { key: reservationKey(scope, key), expiry }
         if (scope !== DEFAULT_RESERVATION_SCOPE) claim.outpoint = key
         callReservations.push(claim)
@@ -170,11 +171,11 @@ module.exports = {
 
     // Release the reservations a single createTransaction call took, and only
     // those. The stored expiry is the ownership stamp: while a claim is live no
-    // other call can take that outpoint (the selection loop skips reserved keys),
+    // other call from that client can take the outpoint (the selection loop skips it),
     // so the only way the map value can differ from what this call wrote is that
     // its claim already lapsed and somebody else re-reserved the outpoint against
     // a later clock. A mismatch therefore means the entry is foreign, and dropping
-    // a foreign entry would reopen the same-address double-spend window the
+    // a foreign entry would reopen the same-client, same-address double-spend window the
     // reservation map exists to close. Leave it.
     releaseCallReservations(callReservations) {
         for (const claim of callReservations) {
@@ -339,7 +340,7 @@ module.exports = {
     // only to the build that took the claims, and each claim is dropped only while
     // the map still holds the exact expiry that build wrote. A claim whose stamp
     // moved lapsed and was re-taken by somebody else, so it is REPORTED (retained)
-    // and left in place; dropping it would reopen the same-address double-spend
+    // and left in place; dropping it would reopen the same-client, same-address double-spend
     // window the reservation map exists to close.
     releaseReservation(reservationId) {
         if (typeof reservationId !== 'string' || !/^[0-9a-f]{32}$/.test(reservationId)) {
@@ -393,5 +394,6 @@ module.exports = {
         this.envelopeCancelClaims.clear()
         this.reservationTickets.clear()
         if (this.reservationCounts) this.reservationCounts.clear()
+        reservationQuota.clear(this)
     },
 }

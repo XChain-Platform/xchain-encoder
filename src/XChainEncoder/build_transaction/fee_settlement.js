@@ -113,16 +113,13 @@ function* upliftForAncestors(build){
     // signal RBF, so the fee cannot be replaced afterwards; it has to be
     // right at build time. Lift this fee to carry the package instead.
     //
-    // Placed after the caller-fee checks above so the caller's own fee is
-    // still judged as supplied, and every ceiling those checks enforce is
-    // re-applied here to the uplifted total. Any failure at all (no ancestor
-    // data, an unreachable node, a connector without the method) leaves the
-    // per-transaction fee exactly as it was.
+    // Placed after the caller-fee checks above so the caller's own fee is still
+    // judged as supplied, and every ceiling those checks enforce is re-applied
+    // here to the uplifted total. Any failure at all (no ancestor data, an
+    // unreachable node) leaves the per-transaction fee exactly as it was.
     const cpfpUpliftBound = maxCpfpUpliftSat()
-    // Whatever unconfirmed ancestors this transaction inherits, carried out of
-    // the block below so the two-phase prefund pass can price the reveal
-    // against the WHOLE chain (ancestors + commit + reveal), not just against
-    // the commit. They stay 0 when nothing was measured.
+    // The unconfirmed ancestors this transaction inherits, so the prefund pass can
+    // price the reveal against the WHOLE chain; 0 when nothing was measured.
     let commitAncestorSize = 0
     let commitAncestorFeeSat = 0
     if (unconfirmedInputTxids.length > 0 && feePerBytes > 0 && cpfpUpliftBound > 0 &&
@@ -151,7 +148,13 @@ function* upliftForAncestors(build){
         }) : 0
 
         if (wanted > 0){
-                estimatedFee = upliftAncestorFee.call(this, build, ancestorPackage, wanted, cpfpUpliftBound)
+            const before = estimatedFee
+            estimatedFee = upliftAncestorFee.call(this, build, ancestorPackage, wanted, cpfpUpliftBound)
+            build.ancestorUplift = {
+                wanted, applied: estimatedFee - before, ancestorSize: Number(ancestorPackage.size),
+                ancestorFeeSat: Math.round(Number(ancestorPackage.fees) * SATOSHI_UNIT),
+                unconfirmedInputs: unconfirmedInputTxids.length
+            }
         }
     }
     Object.assign(build, { cpfpUpliftBound, commitAncestorSize, commitAncestorFeeSat, estimatedFee })
@@ -213,6 +216,12 @@ function floorEstimatedFee(build){
     // (as on the P2SH reveal path), so compare against the floor plus the surcharge.
     const floor = this.dustAmount + (build.softDustSurcharge || 0)
     if (estimatedFee < floor){
+        // A reveal skips funding-input selection, so this local floor does not
+        // describe a fee raise in the returned reveal transaction. Report only
+        // a caller's explicit fee that this funding build actually raised.
+        if (build.requestedFee != null && !build.p2shHash){
+            build.dustFloorRaise = { from: estimatedFee, to: floor }
+        }
         estimatedFee = floor
     }
     Object.assign(build, { estimatedFee })
@@ -265,9 +274,8 @@ function applyRevealPrefund(build, wanted){
     const { cpfpUpliftBound, inputSatoshis, estimatedFee, commitAncestorSize, estimatedTxSize,
         commitAncestorFeeSat, feePerBytes, psbt, envelopeContext, nodeFeePerBytes, relayFeePerKb } = build
     const { revealPrefund } = build; let { outputSatoshis } = build
-// The same absolute bound the single-tx uplift answers to: this
-// buys someone else's bytes, so no rate cap measured against one
-// transaction's size can bound it.
+// The same absolute bound the single-tx uplift answers to: this buys someone
+// else's bytes, so no rate cap on one transaction's size can bound it.
 let allowed = Math.min(wanted, cpfpUpliftBound)
 
 // Bound the pair's total fee by the same node-anchored burn backstop as a
@@ -319,6 +327,7 @@ if (allowed > 0){
         envelopeContext.revealFee = envelopeContext.revealFee + allowed
     }
 }
+    build.revealPrefundRaise = { wanted, applied: allowed }
     Object.assign(build, { outputSatoshis })
 }
 

@@ -12,7 +12,7 @@
 
 const assert = require('assert')
 const { finishBuild } = require('../../../../src/XChainEncoder/build_transaction/build_result.js')
-const { paymentFor, utxoFor, makeEncoder, build, unsignedTx } = require('../../../helpers/psbt_build_fixtures.js')
+const { paymentFor, utxoFor, makeEncoder, build, unsignedTx, feeOf } = require('../../../helpers/psbt_build_fixtures.js')
 
 const NETWORK = 'bitcoin-regtest'
 
@@ -54,6 +54,15 @@ describe('claimless reveal retries', function () {
       assert.strictEqual(encoder.recentBuilds.has(firstTxid), false)
     })
   }
+
+  it('does not report a funding dust-floor raise on P2SH or P2WSH reveals', async function () {
+    for (const encoding of ['P2SH', 'P2WSH']) {
+      const { first } = await buildRevealTwice(encoding)
+      const feeWarnings = (first.warnings || []).filter(warning => warning.code.startsWith('FEE_RAISED_'))
+      assert.deepStrictEqual(feeWarnings, [], `${encoding} reveal inherited a funding fee warning`)
+      assert.strictEqual(first.fee, Number(feeOf(first.psbt)))
+    }
+  })
 })
 
 describe('padded reveal burn-backstop advisory', function () {

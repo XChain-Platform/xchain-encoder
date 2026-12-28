@@ -32,12 +32,18 @@ module.exports = {
      * @param {number} compiledLength  the compiled ACTION stream, AFTER compression
      * @param {string|null} compressedPubKey  required for the envelope's internal key
      * @param {object|null} options   { signerSupportsTapscript }
+     * @param {object|null} constraints  build-shape restrictions
+     *   { hasNonFeePayments, uncompressedCallerKey }
      * @returns {string} a concrete Encoding
      */
-    selectEncoding(compiledLength, compressedPubKey, options){
+    selectEncoding(compiledLength, compressedPubKey, options, constraints){
         const magicBytes = Buffer.from(MAGIC_WORD, 'utf8').length
         // Small payloads: one output, no reveal, nothing cheaper exists.
         if (compiledLength + magicBytes <= OP_RETURN_SIZE) return Encoding.OP_RETURN
+
+        // Keep an uncompressed key off both segwit lanes: nodes relay no such spend and the
+        // decoder binds no envelope to it, so the commit would be stranded.
+        if (constraints && constraints.uncompressedCallerKey) return Encoding.P2SH
 
         const segwit = this.network.supportsSegwit !== false
 
@@ -53,8 +59,12 @@ module.exports = {
         //    produce an error message, it produces stranded funds. Hardware
         //    signers are the live case: the wallet's Trezor integration cannot
         //    sign the leaf today, so those accounts must land on P2WSH.
+        //  - caller payments cannot ride the envelope commit because the action
+        //    is indexed from the reveal and commit-side non-fee outputs are not
+        //    credited to it. Keep those builds on the reveal-funded lanes.
         const tapscriptSigner = !!(options && options.signerSupportsTapscript)
-        if (segwit && tapscriptSigner && compressedPubKey) return Encoding.TAPROOT
+        const hasNonFeePayments = !!(constraints && constraints.hasNonFeePayments)
+        if (segwit && tapscriptSigner && compressedPubKey && !hasNonFeePayments) return Encoding.TAPROOT
 
         // P2WSH carries 476 bytes per chunk against MULTISIGN's 60, so it is the
         // segwit fallback. On a non-segwit chain P2SH is the same 476-byte lane
@@ -116,16 +126,16 @@ module.exports = {
         }
     },
 
-    estimateSpendingP2shTx(redeemData){
+    estimateSpendingP2shTx(redeemData, pubkeyLength = 33){
         // Per-chunk embedded value sized to cover the spending tx's worst
         // case at 1 sat/vbyte. Includes tx overhead, the OP_RETURN marker
         // output, the P2SH input bringing this chunk's redeem script (sig +
-        // compressed pubkey + redeem script push; see estimateP2shInputWithRedeem),
+        // pubkey + redeem script push; see estimateP2shInputWithRedeem),
         // plus a small safety margin to absorb DER signature length jitter so the
         // broadcast never lands fractionally under the node's min relay fee floor.
         const sizeEstimated =
             10 // 4 version + 1 inputs count + 1 outputs count + 4 locktime
-            + TxSizeEstimator.estimateP2shInputWithRedeem(redeemData)
+            + TxSizeEstimator.estimateP2shInputWithRedeem(redeemData, pubkeyLength)
             + TxSizeEstimator.estimateOpReturnOutput(Buffer.concat([
                 Buffer.from(MAGIC_WORD,'utf8'),
                 Buffer.from("p2sh",'utf8')
@@ -149,10 +159,10 @@ module.exports = {
     // funded change headroom a few satoshis short of emittable. The per-input
     // +8 is the same DER-signature-length-jitter margin estimateSpendingP2shTx
     // carries.
-    estimateP2shRevealTx(dataBufferArray, extraOutputsBytes = 0){
+    estimateP2shRevealTx(dataBufferArray, extraOutputsBytes = 0, pubkeyLength = 33){
         let inputsBytes = 0
         for (const redeemData of dataBufferArray){
-            inputsBytes = inputsBytes + TxSizeEstimator.estimateP2shInputWithRedeem(redeemData) + 8
+            inputsBytes = inputsBytes + TxSizeEstimator.estimateP2shInputWithRedeem(redeemData, pubkeyLength) + 8
         }
         return 10 // 4 version + 1 inputs count + 1 outputs count + 4 locktime
             + inputsBytes

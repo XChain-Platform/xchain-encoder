@@ -22,7 +22,7 @@ const bitcoin = require('bitcoinjs-lib');
 const TxSizeEstimator = require('../../build/tx_size_estimator')
 const { parseSatoshiAmount, assertPaymentOverDust } = require('../../common/validator')
 const { SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, Encoding } = require('../constants.js')
-const { resolveCallerAddress } = require('../request_resolution.js')
+const { resolveCallerAddress, callerPubkeyLength } = require('../request_resolution.js')
 const { emitP2shChunk, emitP2wshChunk } = require('./script_hash_legs.js')
 const { backstopReferenceFeePerBytes, feeForVsize, softDustSurchargeFor } = require('../fee_policy.js')
 const { softDustFloorFor, bareMultisigRelayDustFor } = require('../script_amount_helpers.js')
@@ -46,6 +46,8 @@ function prepareDataChunks(build){
     const preparedData = hasActionPayload
         ? this.prepareData(finalDataBuffer, encoding, pubkey, compressedPubKey)
         : { encoding: Encoding.OP_RETURN, dataBufferArray: [] }
+    // Carry the key length so the commit and the reveal price P2SH inputs alike.
+    preparedData.pubkeyLength = callerPubkeyLength(pubkey)
     Object.assign(build, { psbt, preparedData })
 }
 
@@ -63,6 +65,8 @@ function priceRevealCustomOutputs(build){
     // the reveal (p2shHash set) customOutputs ARE emitted, funded by this value,
     // so they are paid exactly once. Single-tx encodings (OP_RETURN/MULTISIGN)
     // are unaffected: they emit customOutputs directly on their only tx.
+    // TAPROOT reaches this point with no caller payments; chooseEncoding keeps
+    // them off its commit because the action is indexed from the reveal.
     //
     // Value alone is not enough. Each reveal-side customOutput also
     // makes the reveal BIGGER, and the reveal's whole miner fee comes from
@@ -254,15 +258,13 @@ function emitEnvelopeCommit(build, nextDataBuffer){
         network: this.network
     })
 
-    // The reveal's only funding is the commit output, so its
-    // value must prefund the reveal's miner fee plus a change
-    // output at the process-wide output floor (the reveal must carry at least
-    // one output; change doubles as the CPFP handle), plus
-    // the stripped-size floor pad where the chain demands one
-    // (LTC: a reveal whose only output is small sits under
-    // minStandardTxNonWitnessSize, exactly like the P2WSH
-    // reveal; the payload lives in the witness and does not
-    // count toward stripped size).
+    // The reveal's only funding is the commit output, so its value must
+    // prefund the reveal's miner fee plus a change output at the process-wide
+    // output floor (the reveal must carry at least one output; change doubles
+    // as the CPFP handle), plus the stripped-size floor pad where the chain
+    // demands one (LTC: a reveal whose only output is small sits under
+    // minStandardTxNonWitnessSize, exactly like the P2WSH reveal; the payload
+    // lives in the witness and does not count toward stripped size).
     const revealChangeAddress = change || resolveCallerAddress(pubkey, this.network)
     const revealChangeOutBytes = TxSizeEstimator.estimateOutputSizeForAddress(revealChangeAddress, this.network)
     const envStrippedFloor = this.network.minStandardTxNonWitnessSize
@@ -294,6 +296,7 @@ function emitEnvelopeCommit(build, nextDataBuffer){
         envelopeScript: nextDataBuffer,
         commitPayment,
         commitValue,
+        dust: finalDust,
         revealFee,
         revealVsize,
         revealPadNeeded,
@@ -311,7 +314,9 @@ function emitCustomOutputs(build){
     // the funding outputs above so the reveal can pay them, and the reveal
     // (p2shHash set) emits them. Emitting here too would put the output on the
     // wrong tx (the indexer reads the reveal) and double-pay. Single-tx
-    // encodings and the reveal itself fall through and emit normally.
+    // encodings and the reveal itself fall through and emit normally. TAPROOT
+    // can only carry the protocol-fee output here; chooseEncoding rejects every
+    // caller payment before the build reaches UTXO selection.
     const skipCustomOutputs = !p2shHash && isP2shFamily
     if (!skipCustomOutputs && customOutputs && Array.isArray(customOutputs)) {
         for (let i = 0; i < customOutputs.length; i++) {

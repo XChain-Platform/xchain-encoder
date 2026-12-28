@@ -83,9 +83,10 @@ async function buildP2shRevealFee (paymentValue, payload = P2SH_DATA) {
 
 describe('soft-dust build keeps the base fee floor', () => {
   it('unit: floorEstimatedFee lifts a surcharged fee to dustAmount + surcharge', () => {
-    const build = { estimatedFee: 1000001, softDustSurcharge: SURCHARGE }
+    const build = { estimatedFee: 1000001, requestedFee: 1, softDustSurcharge: SURCHARGE }
     floorEstimatedFee.call({ dustAmount: 100000 }, build)
     assert.strictEqual(build.estimatedFee, 1100000)
+    assert.deepStrictEqual(build.dustFloorRaise, { from: 1000001, to: 1100000 })
   })
 
   it('unit: no surcharge keeps the plain dust floor', () => {

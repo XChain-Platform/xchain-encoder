@@ -34,6 +34,7 @@ const { resolveTrackerProfile, assertRemoteTrackerConfigured } = require('./XCha
 const TxSizeEstimator = require("./build/tx_size_estimator")
 const { OperationalError } = require('./build/errors')
 const { upstreamErrorMessage } = require('./common/error_sanitize')
+const { currentRequestSignal } = require('./server/request_resources')
 const util = require('node:util');
 const config = require('./common/config');
 
@@ -85,10 +86,18 @@ async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
     // Attach before the early deadline check so a started step cannot reject unhandled.
     pending.catch(() => {})
     const remainingMs = deadlineAt - Date.now()
-    if (remainingMs <= 0) throw buildDeadlineError(deadlineMs, build)
+    if (remainingMs <= 0) {
+        const error = buildDeadlineError(deadlineMs, build)
+        build.deadlineController.abort(error)
+        throw error
+    }
     let timer
     const deadline = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(buildDeadlineError(deadlineMs, build)), remainingMs)
+        timer = setTimeout(() => {
+            const error = buildDeadlineError(deadlineMs, build)
+            build.deadlineController.abort(error)
+            reject(error)
+        }, remainingMs)
     })
     try {
         return await Promise.race([pending, deadline])
@@ -100,10 +109,11 @@ async function awaitBuildStep(value, deadlineAt, deadlineMs, build){
 // The per-instance double-spend bookkeeping a build consults: outpoint
 // reservations, recent builds, envelope-cancel owners and reservation tickets.
 function initReservationMaps(){
-    // outpoint ("txid:vout") -> reservation-expiry epoch ms. Guards against
-    // two create_tx calls for the same address, concurrent or a few hundred
-    // milliseconds apart, both selecting the same UTXO and emitting conflicting
-    // double-spends. Engaged for EVERY selection, caller-supplied sets
+    // scoped outpoint ("txid:vout") -> reservation-expiry epoch ms. Guards
+    // create_tx calls from the same client key against selecting the same UTXO
+    // and emitting conflicting double-spends. Different client keys are isolated
+    // to prevent one caller from reserving another caller's public UTXOs.
+    // Engaged for EVERY selection, caller-supplied sets
     // included: the SDK fetches the funding set itself and hands it over as
     // `utxos`, so "caller-supplied" is the mainstream wallet path, not a
     // coin-control opt-in. Treating it as unreserved is how three chained
@@ -111,10 +121,9 @@ function initReservationMaps(){
     // See RESERVATION_TTL_MS.
     this.outpointReservations = new Map()
     this.reservationCounts = new Map()
-    // unsigned txid -> expiry epoch ms of every transaction this process built
-    // within RESERVATION_TTL_MS. Second line of defense behind the outpoint
-    // map: a byte-identical rebuild hashes to the same txid, and returning it
-    // as a fresh build let a caller journal one broadcast as two successes.
+    // scoped unsigned txid -> expiry epoch ms of every transaction this process
+    // built within RESERVATION_TTL_MS. This per-client second line of defense
+    // stops a byte-identical rebuild from being returned as a fresh success.
     this.recentBuilds = new Map()
     // outpoint -> Map(cancel-build owner id -> that build's reservation expiry).
     // A cancel is deterministic from the recovery record, so it must be able to
@@ -216,9 +225,15 @@ class XChainEncoder {
         // One state object carries this call's arguments and every value a later
         // step reads. Each step takes what it needs from it and writes back what it
         // set, and the steps run in the order the checks and emissions depend on.
+        const deadlineController = new AbortController()
+        const requestSignal = currentRequestSignal()
+        const signal = requestSignal
+            ? AbortSignal.any([deadlineController.signal, requestSignal]) : deadlineController.signal
         const build = { callReservations, utxos, pubkey, customOutputs, data, rawData, fee, replacebyfee,
             encoding, change, p2shHash, p2shHex, compressedPubKey,
-            unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options }
+            unconfirmed, feePerKb, dust, feeQuote, attachPrevTx, compress, options,
+            deadlineAt, deadlineController, signal }
+        build.deadlineError = () => buildDeadlineError(this.createTxDeadlineMs, build)
         // The steps are generators that yield each node, tracker or payload
         // promise to this loop, so the build suspends only where it waits on a
         // value, once per wait, and runs without a break in between. That is

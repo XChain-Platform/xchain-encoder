@@ -11,8 +11,8 @@
 const axios = require('axios')
 const UtxoTracker = require('../../../../../src/build/utxo_tracker')
 
-function makeTracker () {
-  return new UtxoTracker('127.0.0.1', 18420)
+function makeTracker (waitOptions) {
+  return new UtxoTracker('127.0.0.1', 18420, undefined, undefined, undefined, waitOptions)
 }
 
 function installAxiosHooks () {

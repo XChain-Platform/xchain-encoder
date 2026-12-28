@@ -43,6 +43,25 @@ describe('input selection targets the floored fee', () => {
     })
   }
 
+  it('an explicit fee raised to the dust floor is reported with both amounts', async () => {
+    const res = await twoInputSpend('btc', 'p2wpkh', 10000, 5000, 9500, { fee: 300 })
+    const a = F.account(res.psbt)
+    assert.strictEqual(res.fee, Number(a.fee))
+    assert.strictEqual(res.requestedFee, 300)
+    const warning = (res.warnings || []).find(item => item.code === 'FEE_RAISED_TO_DUST_FLOOR')
+    assert.ok(warning, 'the caller is told the explicit fee was raised')
+    assert.match(warning.message, new RegExp(`from 300 to ${a.fee} base units`))
+  })
+
+  it('a node-rate fee raised to the floor does not claim the caller requested it', async () => {
+    const res = await twoInputSpend('btc', 'p2wpkh', 10000, 5000, 9500, {
+      encoderOver: { est: 0.00001 }
+    })
+    assert.strictEqual(res.fee, Number(F.account(res.psbt).fee))
+    assert.strictEqual(res.requestedFee, undefined)
+    assert.ok(!res.warnings || !res.warnings.some(item => item.code === 'FEE_RAISED_TO_DUST_FLOOR'))
+  })
+
   it('an unfundable spend names the fee the build needs and the fee that was requested', async () => {
     let caught = null
     try {

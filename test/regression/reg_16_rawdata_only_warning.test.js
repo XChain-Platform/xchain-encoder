@@ -43,7 +43,7 @@ describe('rawData-only create_tx warning @regression', function () {
     const address = getTestAddress(NETWORK)
 
     const result = await encoder.createTransaction(
-      callerUtxos(), address, null, null, 'some raw payload bytes', 10000, false, null, address,
+      callerUtxos(), address, null, null, 'some raw payload bytes', 100000, false, null, address,
       null, null, null, true, 0.00001
     )
 
@@ -60,7 +60,7 @@ describe('rawData-only create_tx warning @regression', function () {
     const action = actions.makeSend('JDOG', '42', actions.ADDR_BTC)
 
     const result = await encoder.createTransaction(
-      callerUtxos(), address, null, action.data, null, 10000, false, null, address,
+      callerUtxos(), address, null, action.data, null, 100000, false, null, address,
       null, null, null, true, 0.00001
     )
 

@@ -16,9 +16,9 @@ services:
     # outpoint-reservation double-spend guard, the recent-build duplicate
     # refusal, the envelope-cancel owner set, the reservation tickets, the rate
     # limiter and the concurrency-gate counters are all in-process
-    # (src/server/single_instance_guard.js); scaling out lets two replicas build
-    # PSBTs spending the same UTXO and lets one byte-identical transaction be built
-    # once per replica. If a deploy manifest ever sets a replica count, mirror
+    # (src/server/single_instance_guard.js); scaling out lets one client's builds
+    # land on separate replicas, bypassing its reservation and duplicate guards.
+    # If a deploy manifest ever sets a replica count, mirror
     # it in ENCODER_REPLICAS so boot fails loudly.
     deploy:
       replicas: 1

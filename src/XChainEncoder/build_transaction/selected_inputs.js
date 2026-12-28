@@ -192,4 +192,4 @@ function copyRevealFundingTx(build, p2shHex){
     return Buffer.from(p2shHex, 'hex')
 }
 
-module.exports = { createInputQueue, addSelectedInput, copyRevealFundingTx }
+module.exports = { createInputQueue, addSelectedInput, copyRevealFundingTx, fetchPrevTx, wireFormatFor }

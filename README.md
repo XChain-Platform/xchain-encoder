@@ -30,7 +30,7 @@ PSBT encoding service for the XChain Platform. Takes an ACTION string, a set of 
 - **Custom outputs**: arbitrary address/value outputs (e.g., COINPay native coin payments)
 - **Token-gated content support**: encodes gated FILE actions (format 0) with optional `GATE_TICKER`, `ENCRYPTION_METHOD`, `KEY_HASH`, and `GATE_MIN_AMOUNT` fields, plus `BATCH(FILE, MESSAGE)` issuer-publish flows; ciphertext travels as `rawData` via P2WSH alongside the action string
 - **JSON-RPC API**: Express server with Helmet security headers, optional API key auth, configurable rate limiting, CORS
-- **Single-instance guard**: refuses to boot when `ENCODER_REPLICAS` declares more than one replica, and takes an exclusive PID lockfile against a second local process; the UTXO reservation guard, the recent-build duplicate refusal, the envelope-cancel owner set, the `release_inputs` reservation tickets, the rate limiter and the concurrency-gate counters are in-process only until a shared store exists
+- **Single-instance guard**: refuses to boot when `ENCODER_REPLICAS` declares more than one replica, and takes an exclusive PID lockfile against a second local process; one client's consecutive calls must reach the same in-process UTXO reservation, duplicate-refusal, cancel-owner and ticket stores until a shared store exists
 - **1330+ tests**: unit, integration, e2e, boundary, security, fuzz, chaos, mutation, regression, performance, smoke
 
 ## Documentation
@@ -99,8 +99,8 @@ npm run api
 | `API_KEY` | No | Disabled | API key for `x-api-key` header authentication |
 | `ENCODER_RATE_LIMIT_RPM` | No | `60` | Maximum requests per minute per IP |
 | `ENCODER_MAX_RPC_BATCH` | No | `20` | Maximum JSON-RPC batch array length per request |
-| `ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE` | No | `5000` | Maximum live input reservations held by one client IP, with IPv6 grouped by /56 like the request limiter. Requests above the limit fail with `RESERVATION_LIMIT` |
-| `ENCODER_MAX_RESERVATIONS` | No | `200000` | Global live input-reservation cap. Builds above the cap fail with `RESERVATION_LIMIT` instead of completing without reservations |
+| `ENCODER_MAX_RESERVED_OUTPOINTS_PER_SCOPE` | No | `5000` | Maximum live input reservations held by one client IP, with IPv6 grouped by /56 like the request limiter. The effective limit is also capped at 1/40 of the global table; caller-supplied inputs receive 1/10 of that share, including inputs whose parent transaction is attached from the node. Requests above either share fail with `RESERVATION_LIMIT` |
+| `ENCODER_MAX_RESERVATIONS` | No | `200000` | Global live input-reservation cap. Builds above the client, unverified-client, or global share fail with `RESERVATION_LIMIT`; no live reservation is evicted |
 | `ENCODER_MAX_PREV_TX_BYTES` | No | `1048576` | Maximum raw bytes in one previous transaction attached to a PSBT input |
 | `ENCODER_MAX_PREV_TX_BYTES_PER_BUILD` | No | `8388608` | Cumulative previous-transaction bytes copied into one PSBT, counting the funding transaction once per P2SH reveal leg |
 | `ENCODER_MAX_INFLIGHT_PREV_TX_BYTES` | No | `67108864` | Global previous-transaction bytes copied into PSBTs by builds still running; each build's share is released once its PSBT is serialized. Requests above it fail with `PREV_TX_MEMORY_BUSY` |
@@ -109,12 +109,12 @@ npm run api
 | `ENCODER_MAX_PSBT_BYTES` | No | `10485760` | Maximum serialized bytes in each PSBT response field |
 | `ENCODER_MAX_PSBT_BYTES_PER_REQUEST` | No | `33554432` | Cumulative serialized PSBT bytes buffered by one HTTP request, including every batch element |
 | `ENCODER_MAX_PSBT_BYTES_PER_CLIENT` | No | `33554432` | Serialized PSBT bytes one client IP may hold across its unsent responses; above it, `PSBT_CLIENT_LIMIT`. `0` disables |
-| `ENCODER_MAX_INFLIGHT_PSBT_BYTES` | No | `134217728` | Global serialized PSBT bytes held by active HTTP responses |
+| `ENCODER_MAX_INFLIGHT_PSBT_BYTES` | No | `134217728` | Global serialized PSBT bytes held by active HTTP responses. Requests above it fail with `PSBT_MEMORY_BUSY` |
 | `ENCODER_RESPONSE_WRITE_TIMEOUT_MS` | No | `30000` | How long a response carrying PSBT bytes may take to drain after it is sent before the connection is closed and its bytes released. `0` disables |
 | `ENCODER_MAX_CONCURRENT_REQUESTS` | No | `50` | Global cap on requests served at once across all client IPs; excess gets an immediate 429 + `Retry-After` instead of queueing. `/status` and `/openrpc.json` are exempt, over `GET` or `HEAD`, in any letter case and with or without a trailing slash; `0` disables |
 | `ENCODER_MAX_CONCURRENT_PROBES` | No | `16` | Private concurrency reserve for the two exempt probe routes, so healthchecks stay answerable while the cap above sheds without becoming an uncapped bypass; `0` disables |
 | `ENCODER_TRUST_PROXY` | No | `loopback, uniquelocal` | Express `trust proxy` setting; controls which hop the per-IP rate limiter keys the client IP on. `false`, a hop count, or an address/CIDR list per the Express docs |
-| `ENCODER_MAINNET_PRELAUNCH_OVERRIDE` | No | Unset | On a mainnet encoder, `create_tx` refuses every action outside the consensus validator set before unix time `1798761600` with `-32010` and `data.reason` `MAINNET_PRELAUNCH` (`data.opens_at` carries the time). The set is read by name and format, exactly as the indexer's launch gate reads it: `ANCHOR` formats 0 to 3, `PRICE` format 0, `NODEPROOF` format 0, `ROLLCALL` formats 0 and 1, and the quorum `ATTEST` formats 1, 3, 4, 5 and 6. `PRICE` format 1, `ATTEST` formats 0 and 2, `STAKE`, `UNSTAKE`, `DELEGATE`, `SLASH` and every other action are refused. Set `1`, `true`, `yes` or `on` to lift the refusal for every action; read live on every call, any other value leaves it in force. Set it only on the foundation's own bootstrap encoder that builds the seed sources' pre-launch actions (the encoder cannot see the pinned seed sources), never on a public encoder. Testnet and regtest are never refused |
+| `ENCODER_MAINNET_PRELAUNCH_OVERRIDE` | No | Unset | On a mainnet encoder, `create_tx` refuses every action outside the consensus validator set before unix time `1798761600` with `-32010` and `data.reason` `MAINNET_PRELAUNCH` (`data.opens_at` carries the time). The set is read by name and format, exactly as the indexer's launch gate reads it: `ANCHOR` formats 0 to 3, `PRICE` format 0, `NODEPROOF` format 0, `ROLLCALL` formats 0 and 1, and the quorum `ATTEST` formats 1, 3, 4, 5 and 6. `PRICE` format 1, `ATTEST` formats 0 and 2, `STAKE`, `UNSTAKE`, `DELEGATE`, `SLASH` and every other action are refused. Set `1`, `true`, `yes` or `on` to lift the prelaunch refusal for every action except new cross-chain `ORDER` and `SWAP` offers, which stay refused with `MAINNET_CROSS_CHAIN_OFFERS_CLOSED` while those offers are closed; read live on every call, any other value leaves the prelaunch refusal in force. Set it only on the foundation's own bootstrap encoder that builds the seed sources' pre-launch actions (the encoder cannot see the pinned seed sources), never on a public encoder. Both refusals are mainnet-only |
 | `ENCODER_MAINTENANCE_FILE` | No | `/tmp/xchain-encoder-maintenance.json` | Where the encoder looks for an operator-declared scheduled-maintenance window. `health` and `GET /status` report it as `maintenance` beside the readiness fields, so a status board can tell a planned outage from a fault; it never changes a readiness field or the 503. See [Scheduled maintenance](#scheduled-maintenance) |
 | `CORS_ORIGIN` | No | Disabled | Allowed CORS origin(s): `*` for any, one origin, or a comma-separated allowlist matched per-origin (browser wallet shells each send a different origin). A stray `*` inside a list is not a wildcard, so the grant fails closed |
 
@@ -122,6 +122,10 @@ Input reservations are isolated by the client IP resolved through
 `ENCODER_TRUST_PROXY`. Calls from the same IP retain the chained-send guard;
 calls from another IP cannot hold that client's inputs. Configure the trusted
 proxy chain so `req.ip` identifies the actual client rather than a shared proxy.
+This is not cross-client double-spend protection: different client keys can each
+receive a PSBT spending the same UTXO or build the same transaction. A wallet
+that roams, changes IP family, or runs on several hosts must serialize builds
+per address if it needs that guarantee.
 
 Build every phase of a two-step envelope or P2WSH reveal with the same
 `DUST_AMOUNT`. Changing it between funding and reveal can make the reconstructed

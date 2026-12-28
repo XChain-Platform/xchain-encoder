@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-28
+
+### Changed
+
+- A mainnet encoder refuses new orders and swaps between two chains.
+
+### Fixed
+
+- Wait briefly for the UTXO tracker's mempool view to reconverge before refusing a request.
+- Keep the default compression input cap when `maxInputBytes` is unusable.
+
 ## [1.0.6] - 2026-12-19
 
 ### Fixed

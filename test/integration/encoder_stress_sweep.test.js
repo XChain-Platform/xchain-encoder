@@ -48,7 +48,7 @@ describe('encoder stress-sweep @regression', function () {
             const ins0Txid = Buffer.from(result.psbt.txInputs[0].hash).reverse().toString('hex')
             assert.strictEqual(ins0Txid, TXID_B, 'ins[0] must be the non-reserved utxo')
 
-            const opReturn = result.psbt.txOutputs.find(o => o.value === 0)
+            const opReturn = result.psbt.txOutputs.find(o => o.value === 0n)
             const obf = bitcoin.script.decompile(opReturn.script)[1]
 
             // The action decodes with ins[0].txid -> the key bound to the real first input.
@@ -69,7 +69,7 @@ describe('encoder stress-sweep @regression', function () {
             )
             const ins0Txid = Buffer.from(result.psbt.txInputs[0].hash).reverse().toString('hex')
             assert.strictEqual(ins0Txid, TXID_A)
-            const opReturn = result.psbt.txOutputs.find(o => o.value === 0)
+            const opReturn = result.psbt.txOutputs.find(o => o.value === 0n)
             const obf = bitcoin.script.decompile(opReturn.script)[1]
             assert.strictEqual(deobfuscate(obf, TXID_A).subarray(0, 4).toString('utf8'), MAGIC)
         })

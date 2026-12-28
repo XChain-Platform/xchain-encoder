@@ -22,10 +22,12 @@
  * (`reservationTickets`), the express-rate-limit MemoryStore, and the
  * concurrency-gate counters behind ENCODER_MAX_CONCURRENT_REQUESTS and
  * ENCODER_MAX_CONCURRENT_PROBES. Running more than one encoder replica behind
- * one endpoint silently defeats all six: two replicas can each build a PSBT
- * spending the same tracker-fetched UTXO (one tx is rejected at broadcast and
- * the signer's fee work is wasted), each replica keeps its own recent-build
- * map so one byte-identical transaction is built once per replica and
+ * one endpoint silently defeats all six: one client's consecutive calls can
+ * land on different replicas, so each can build a PSBT spending the same
+ * tracker-fetched UTXO and each can return the same byte-identical transaction.
+ * Even one replica deliberately isolates different client keys, so it does not
+ * prevent cross-client collisions. Each replica also keeps its own recent-build
+ * map, allowing one byte-identical transaction to be built once per replica and
  * journaled as two broadcast successes, a cancel build's ownership of its
  * commit outpoint is visible only to the replica that took it, a
  * `release_inputs` reaching a replica that did not mint the ticket returns
@@ -82,9 +84,8 @@ function assertSingleInstance(env = config) {
             'double-spend guard, the recent-build duplicate refusal, the envelope-cancel owner ' +
             'set, the reservation tickets behind release_inputs, the rate limiter and the ' +
             'concurrency-gate counters are all in-process (single-instance only). ' +
-            'Horizontally scaling the encoder lets two ' +
-            'replicas build PSBTs spending the same UTXO, and lets one byte-identical ' +
-            'transaction be built once per replica and journaled as two successes. Run exactly ' +
+            'Horizontally scaling the encoder lets one client\'s consecutive builds land on ' +
+            'different replicas, bypassing its reservation and duplicate guards. Run exactly ' +
             'one replica per endpoint until a shared store (e.g. Redis-backed) is implemented.'
         )
     }
@@ -205,9 +206,9 @@ function refuseLiveEncoder(holder, file, describe) {
             'Another xchain-encoder instance (pid ' + holderPid + ') holds the instance lock ' +
             file + '. The outpoint-reservation, recent-build, envelope-cancel owner and ' +
             'reservation-ticket stores are in-process; ' +
-            'running two encoder instances against one UTXO set risks conflicting ' +
-            'double-spend PSBTs, and lets one transaction be built twice and journaled ' +
-            'as two successes. Stop the other instance, or set ENCODER_INSTANCE_LOCK_FILE ' +
+            'running two encoder instances against one UTXO set lets one client\'s calls ' +
+            'bypass their reservation and duplicate guards. Stop the other instance, or set ' +
+            'ENCODER_INSTANCE_LOCK_FILE ' +
             'to isolate intentionally separate deployments.'
         )
     }

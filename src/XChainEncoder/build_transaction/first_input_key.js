@@ -24,6 +24,10 @@ const { outpointKey } = require('./input_candidates.js')
 
 function bindObfuscationKey(build){
     const { utxos, exactInputs, skipsInputSelection, callReservations } = build
+    // Tracker-fetched inputs came from the freshness-checked UTXO view. Every
+    // other claim stays in the smaller caller-supplied share: fetching a parent
+    // transaction proves it exists, but does not prove the named output is unspent.
+    if (build.fetchedFromTracker) callReservations.verified = true
     //On the reveal path utxos is empty; txidFirstInput is (re)assigned from
     //p2shHex inside the data loop below before it is ever read.
     //
@@ -38,13 +42,11 @@ function bindObfuscationKey(build){
     // the decoder failed the magic-word check, and the action silently never happened (valid
     // tx, inputs spent, fee burned).
     //
-    // The carve-out alone is NOT enough. It guarantees the pre-reserved
-    // outpoint is SELECTED, not that it is FIRST: the selection loop re-evaluates
-    // reservations against a LATER clock, and isOutpointReserved treats expiry <= now as
-    // free, so a foreign reservation blocking an EARLIER-sorted outpoint that lapses during
-    // the async data loop un-skips that outpoint and it takes ins[0] while the key stays
-    // bound here. Move the key-bound outpoint to the head of the selection order so ins[0]
-    // is correct by construction, independent of any clock.
+    // The carve-out alone is NOT enough. It guarantees the pre-reserved outpoint is
+    // SELECTED, not that it is FIRST: a foreign reservation blocking an EARLIER-sorted
+    // outpoint can lapse during the async data loop, and that outpoint would then take
+    // ins[0] while the key stays bound here. Move the key-bound outpoint to the head of
+    // the selection order so ins[0] is correct by construction, independent of any clock.
     //
     // Reservation is NOT gated on fetchedFromTracker. The SDK fetches the funding
     // set through get_utxos and passes it as `utxos`, so a caller-supplied set is
@@ -53,12 +55,10 @@ function bindObfuscationKey(build){
     //
     // Exact-input mode is the one shape that cannot SKIP a reserved outpoint: it
     // promises every named outpoint is spent (a CPFP rescue descends from all of
-    // them), so dropping one would hand back a child that descends from nothing,
-    // the same silent shrink the unconfirmed/duplicate filters above were turned
-    // into errors to prevent. It still reserves - a named set is exactly the
-    // chained-send shape this guards against - but it refuses the build outright
-    // when another build holds one of the named outpoints, and it never reorders
-    // (the caller picked which outpoint lands at ins[0] and owns that key).
+    // them), so dropping one would hand back a child that descends from nothing.
+    // It still reserves, but it refuses the build outright when another build
+    // holds one of the named outpoints, and it never reorders (the caller picked
+    // which outpoint lands at ins[0] and owns that key).
     let firstReservedOutpoint = null
     let txidFirstInput = null
     if (utxos.length){

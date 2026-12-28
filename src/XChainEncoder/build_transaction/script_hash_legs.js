@@ -22,31 +22,15 @@ const bitcoin = require('bitcoinjs-lib');
 const TxSizeEstimator = require('../../build/tx_size_estimator')
 const { MAGIC_WORD, SATOSHI_UNIT, Encoding } = require('../constants.js')
 const { asSatValue } = require('../script_amount_helpers.js')
-const { assertRevealFundingTxMatches } = require('../request_resolution.js')
 const { feeForVsize } = require('../fee_policy.js')
-const { ParamRangeError, ParamTypeError } = require('../../build/errors')
+const { ParamRangeError } = require('../../build/errors')
+const { loadFundingTx, assertP2wshKeyRelays } = require('./reveal_funding_tx.js')
 const { copyRevealFundingTx } = require('./selected_inputs.js')
-
-// Decode the reveal's funding transaction; well-formed hex that does not decode is the caller's fault, as in broadcast_tx.
-function parseFundingTx(p2shHex){
-    try {
-        return bitcoin.Transaction.fromHex(p2shHex)
-    } catch {
-        throw new ParamTypeError('p2shHex is not a parseable transaction')
-    }
-}
 
 // A P2SH chunk: a funding output on the commit, or an input spending it on the reveal.
 function* emitP2shChunk(build, nextDataBuffer){
-    const { p2shHex, p2shHash } = build; let { p2shTx, txidFirstInput } = build
-    if (p2shHex && !p2shTx){
-        p2shTx = parseFundingTx(p2shHex)
-        txidFirstInput = p2shTx.getId()
-        assertRevealFundingTxMatches(p2shHash, txidFirstInput)
-    }
-    Object.assign(build, { p2shTx, txidFirstInput })
-
-    if (p2shHash){
+    loadFundingTx(build)
+    if (build.p2shHash){
         yield* spendP2shLeg.call(this, build, nextDataBuffer)
     } else {
         fundP2shLeg.call(this, build, nextDataBuffer)
@@ -100,7 +84,7 @@ function* spendP2shLeg(build, nextDataBuffer){
 
 function fundP2shLeg(build, nextDataBuffer){
     const { feePerBytes, finalDust, psbt } = build; let { revealCustomOutputsValue, revealCustomOutputsFee, outputSatoshis, estimatedTxSize } = build
-    const spendingP2shEstimatedSize = this.estimateSpendingP2shTx(nextDataBuffer)
+    const spendingP2shEstimatedSize = this.estimateSpendingP2shTx(nextDataBuffer, build.preparedData["pubkeyLength"])
     let spendingP2shEstimatedFee = feeForVsize(spendingP2shEstimatedSize, feePerBytes, SATOSHI_UNIT)
 
     // A lone leg that also carries the reveal's custom outputs only needs to stay a
@@ -207,12 +191,12 @@ function sumRevealLegs(preparedData, feePerBytes, finalDust, encoding){
     const isP2sh = encoding === Encoding.P2SH
     let baseLegsTotal = 0
     for (const chunkBuffer of preparedData["dataBufferArray"]){
-        const chunkSize = isP2sh ? this.estimateSpendingP2shTx(chunkBuffer) : this.estimateSpendingP2wshTx(chunkBuffer, 0)
+        const chunkSize = isP2sh ? this.estimateSpendingP2shTx(chunkBuffer, preparedData["pubkeyLength"]) : this.estimateSpendingP2wshTx(chunkBuffer, 0)
         const chunkLegFee = feeForVsize(chunkSize, feePerBytes, SATOSHI_UNIT)
         baseLegsTotal = baseLegsTotal + Math.max(chunkLegFee, finalDust)
     }
     const revealSize = isP2sh
-        ? this.estimateP2shRevealTx(preparedData["dataBufferArray"], 43)
+        ? this.estimateP2shRevealTx(preparedData["dataBufferArray"], 43, preparedData["pubkeyLength"])
         : this.estimateP2wshRevealTx(preparedData["dataBufferArray"], 43)
     let revealFeeNeeded = feeForVsize(revealSize, feePerBytes, SATOSHI_UNIT)
     if (revealFeeNeeded < this.dustAmount){
@@ -237,15 +221,9 @@ function assertLegFundsScript(p2shTx, vout, encoding, script){
 
 // A P2WSH chunk: a funding output on the commit, or an input spending it on the reveal.
 function* emitP2wshChunk(build, nextDataBuffer){
-    const { p2shHex, p2shHash } = build; let { p2shTx, txidFirstInput } = build
-    if (p2shHex && !p2shTx){
-        p2shTx = parseFundingTx(p2shHex)
-        txidFirstInput = p2shTx.getId()
-        assertRevealFundingTxMatches(p2shHash, txidFirstInput)
-    }
-    Object.assign(build, { p2shTx, txidFirstInput })
-
-    if (p2shHash){
+    loadFundingTx(build)
+    assertP2wshKeyRelays(build.preparedData)
+    if (build.p2shHash){
         yield* spendP2wshLeg.call(this, build, nextDataBuffer)
     } else {
         fundP2wshLeg.call(this, build, nextDataBuffer)
