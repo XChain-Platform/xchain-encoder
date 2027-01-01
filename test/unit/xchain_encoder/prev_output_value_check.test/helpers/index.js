@@ -49,9 +49,9 @@ function sumOutputs (psbt) {
   return psbt.txOutputs.reduce((sum, o) => sum + BigInt(o.value), 0n)
 }
 
-// The fee a DOGE build pays: the request, lifted to the chain dust floor it sits under.
-function paidFee (encoder) {
-  return BigInt(Math.max(FEE, Number(encoder.dustAmount)))
+// The fee a DOGE build pays: the request, which the node relays as it stands.
+function paidFee () {
+  return BigInt(FEE)
 }
 
 module.exports = {

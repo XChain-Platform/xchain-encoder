@@ -20,12 +20,12 @@
 
 const bitcoin = require('bitcoinjs-lib');
 const TxSizeEstimator = require('../../build/tx_size_estimator')
-const { MAGIC_WORD, SATOSHI_UNIT, Encoding } = require('../constants.js')
+const { MAGIC_WORD, Encoding } = require('../constants.js')
 const { asSatValue } = require('../script_amount_helpers.js')
-const { feeForVsize } = require('../fee_policy.js')
 const { ParamRangeError } = require('../../build/errors')
 const { loadFundingTx, assertP2wshKeyRelays } = require('./reveal_funding_tx.js')
 const { copyRevealFundingTx } = require('./selected_inputs.js')
+const { revealRateFee } = require('./relay_fee_floor.js')
 
 // A P2SH chunk: a funding output on the commit, or an input spending it on the reveal.
 function* emitP2shChunk(build, nextDataBuffer){
@@ -82,21 +82,24 @@ function* spendP2shLeg(build, nextDataBuffer){
     Object.assign(build, { psbt, estimatedTxSize, phaseLegInputSatoshis, voutPsbtIndex })
 }
 
-function fundP2shLeg(build, nextDataBuffer){
-    const { feePerBytes, finalDust, psbt } = build; let { revealCustomOutputsValue, revealCustomOutputsFee, outputSatoshis, estimatedTxSize } = build
-    const spendingP2shEstimatedSize = this.estimateSpendingP2shTx(nextDataBuffer, build.preparedData["pubkeyLength"])
-    let spendingP2shEstimatedFee = feeForVsize(spendingP2shEstimatedSize, feePerBytes, SATOSHI_UNIT)
-
-    // A lone leg that also carries the reveal's custom outputs only needs to stay a
-    // relayable output: the outputs' own value and fee ride on top of the dust base, so
-    // padding the base to the output floor first would leave a sub-floor surplus that the
-    // reveal can neither return as change nor use, and the miner keeps it. Floor the leg's total at
-    // finalDust instead. Multi-leg reveals keep the per-leg pad, whose surplus clears the change floor.
-    const customsInLoneLeg = (revealCustomOutputsValue > 0n || revealCustomOutputsFee > 0)
+// A lone leg that also carries the reveal's custom outputs only needs to stay a relayable
+// output: their value and fee ride on top of its base, so padding the base would leave a
+// sub-floor surplus that the reveal can neither return as change nor use, and the miner
+// keeps it. Such a leg's total is floored at finalDust instead. Multi-leg reveals keep the
+// per-leg pad.
+function carriesCustomsAlone(build){
+    return (build.revealCustomOutputsValue > 0n || build.revealCustomOutputsFee > 0)
         && build.preparedData["dataBufferArray"].length === 1
-    const legBaseFloor = customsInLoneLeg ? Math.min(this.dustAmount, finalDust) : finalDust
-    if (spendingP2shEstimatedFee < legBaseFloor){
-        spendingP2shEstimatedFee = legBaseFloor
+}
+
+function fundP2shLeg(build, nextDataBuffer){
+    const { feePerBytes, finalDust, psbt, relayFeePerKb } = build; let { revealCustomOutputsValue, revealCustomOutputsFee, outputSatoshis, estimatedTxSize } = build
+    const spendingP2shEstimatedSize = this.estimateSpendingP2shTx(nextDataBuffer, build.preparedData["pubkeyLength"])
+    let spendingP2shEstimatedFee = revealRateFee(spendingP2shEstimatedSize, feePerBytes, relayFeePerKb)
+
+    const customsInLoneLeg = carriesCustomsAlone(build)
+    if (!customsInLoneLeg && spendingP2shEstimatedFee < finalDust){
+        spendingP2shEstimatedFee = finalDust
     }
 
     // Over-fund the first funding output by the reveal-side
@@ -164,11 +167,11 @@ function topUpFirstP2shLeg(build, spendingP2shEstimatedFee){
 
 // The one-time first-leg top-up both chunk carriers share; the rationale is above.
 function topUpFirstLeg(build, spendingEstimatedFee, encoding){
-    const { revealCustomOutputsBytes, preparedData, feePerBytes, finalDust, psbt } = build; let { p2shRevealHeadroomFunded, revealPrefund } = build
+    const { revealCustomOutputsBytes, psbt } = build; let { p2shRevealHeadroomFunded, revealPrefund } = build
     if (!p2shRevealHeadroomFunded){
         p2shRevealHeadroomFunded = true
         const needsChangeOutput = (revealCustomOutputsBytes === 0)
-        const { baseLegsTotal, revealFeeNeeded, revealSize } = sumRevealLegs.call(this, preparedData, feePerBytes, finalDust, encoding)
+        const { baseLegsTotal, revealFeeNeeded, revealSize } = sumRevealLegs.call(this, build, encoding)
         const revealShortfall = Math.max(0, revealFeeNeeded - baseLegsTotal)
         // The reveal's change is an authored output, so its headroom is the relay floor.
         const changeHeadroom = needsChangeOutput ? BigInt(this.outputFloor) : 0n
@@ -187,23 +190,20 @@ function topUpFirstLeg(build, spendingEstimatedFee, encoding){
 
 // What the legs fund at their own per-chunk sizing, and what the whole reveal needs.
 // A P2WSH leg reaching here has no floor pad, so its per-chunk size carries none.
-function sumRevealLegs(preparedData, feePerBytes, finalDust, encoding){
+function sumRevealLegs(build, encoding){
+    const { preparedData, feePerBytes, finalDust, relayFeePerKb } = build
     const isP2sh = encoding === Encoding.P2SH
     let baseLegsTotal = 0
     for (const chunkBuffer of preparedData["dataBufferArray"]){
         const chunkSize = isP2sh ? this.estimateSpendingP2shTx(chunkBuffer, preparedData["pubkeyLength"]) : this.estimateSpendingP2wshTx(chunkBuffer, 0)
-        const chunkLegFee = feeForVsize(chunkSize, feePerBytes, SATOSHI_UNIT)
+        const chunkLegFee = revealRateFee(chunkSize, feePerBytes, relayFeePerKb)
         baseLegsTotal = baseLegsTotal + Math.max(chunkLegFee, finalDust)
     }
     const revealSize = isP2sh
         ? this.estimateP2shRevealTx(preparedData["dataBufferArray"], 43, preparedData["pubkeyLength"])
         : this.estimateP2wshRevealTx(preparedData["dataBufferArray"], 43)
-    let revealFeeNeeded = feeForVsize(revealSize, feePerBytes, SATOSHI_UNIT)
-    if (revealFeeNeeded < this.dustAmount){
-        // Mirrors the reveal path's own dust floor on
-        // estimatedFee, so both phases price the same fee.
-        revealFeeNeeded = this.dustAmount
-    }
+    // The reveal path prices its fee the same way, so both phases agree.
+    const revealFeeNeeded = revealRateFee(revealSize, feePerBytes, relayFeePerKb)
     return { baseLegsTotal, revealFeeNeeded, revealSize }
 }
 
@@ -274,7 +274,7 @@ function* spendP2wshLeg(build, nextDataBuffer){
 }
 
 function fundP2wshLeg(build, nextDataBuffer){
-    const { feePerBytes, finalDust, preparedData, psbt, change } = build; let { revealCustomOutputsValue, revealCustomOutputsFee, outputSatoshis, estimatedTxSize } = build
+    const { feePerBytes, finalDust, preparedData, psbt, change, relayFeePerKb } = build; let { revealCustomOutputsValue, revealCustomOutputsFee, outputSatoshis, estimatedTxSize } = build
     // Size this P2WSH data output to fund its share of the
     // reveal (spending) transaction's fee, mirroring the
     // P2SH branch above. A flat per-output dust value leaves
@@ -295,9 +295,10 @@ function fundP2wshLeg(build, nextDataBuffer){
         ? TxSizeEstimator.estimateOutputSizeForAddress(change || null, this.network)
         : 0
     const spendingP2wshEstimatedSize = this.estimateSpendingP2wshTx(nextDataBuffer, padOutputBytes)
-    let spendingP2wshEstimatedFee = feeForVsize(spendingP2wshEstimatedSize, feePerBytes, SATOSHI_UNIT)
+    let spendingP2wshEstimatedFee = revealRateFee(spendingP2wshEstimatedSize, feePerBytes, relayFeePerKb)
 
-    if (spendingP2wshEstimatedFee < finalDust){
+    const customsInLoneLeg = carriesCustomsAlone(build) && !needsPad
+    if (!customsInLoneLeg && spendingP2wshEstimatedFee < finalDust){
         spendingP2wshEstimatedFee = finalDust
     }
 
@@ -311,6 +312,9 @@ function fundP2wshLeg(build, nextDataBuffer){
         spendingP2wshEstimatedFee = asSatValue(BigInt(spendingP2wshEstimatedFee) + revealCustomOutputsValue + BigInt(revealCustomOutputsFee))
         revealCustomOutputsValue = 0n
         revealCustomOutputsFee = 0
+        if (customsInLoneLeg && spendingP2wshEstimatedFee < finalDust){
+            spendingP2wshEstimatedFee = finalDust
+        }
     }
 
     // A reveal with no floor pad leaves no value output of its own: fund it as on P2SH.

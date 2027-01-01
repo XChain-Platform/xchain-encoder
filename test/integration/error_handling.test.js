@@ -239,13 +239,12 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
 describe('Category H: Error Handling at Integration Boundaries', () => {
   describe('Custom dust parameter', () => {
 
-    it('fee floor still uses network dustAmount, not custom dust', async () => {
+    it('a custom dust never sets the fee, which follows the rate', async () => {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = makeUtxo(NETWORK, TXID_A, 0, 100000000)
       const action = actions.makeSend()
 
-      // Custom dust = 100, much less than network dust (546)
       const result = await encoder.createTransaction(
         [utxo], address, null,
         action.data, null, null, false, null, address,
@@ -255,8 +254,7 @@ describe('Category H: Error Handling at Integration Boundaries', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
       const impliedFee = 100000000n - changeOutput.value
-      assert.ok(impliedFee >= BigInt(encoder.dustAmount),
-        `fee ${impliedFee} should be >= network dustAmount ${encoder.dustAmount}, not custom dust 100`)
+      assert.ok(impliedFee > 100n && impliedFee < BigInt(encoder.dustAmount), `fee ${impliedFee} should follow the rate`)
     })
   })
 })

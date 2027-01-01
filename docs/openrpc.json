@@ -146,6 +146,7 @@
     {
       "name": "estimate_fee",
       "summary": "Suggested fee tiers in base-units per vByte (sat/koinu/litoshi) from the node's estimatesmartfee.",
+      "description": "On Dogecoin mainnet low and medium stay within 1 and 2 times the node's 12-block estimate while its mempool fits in one block, and high is the node's own next-block answer. A mainnet node with no estimate yet gives a default rate per tier. No tier is under what the node relays now, counting the minimum of a full mempool.",
       "paramStructure": "by-name",
       "params": [],
       "result": {
@@ -172,7 +173,7 @@
     {
       "name": "create_tx",
       "summary": "Build an unsigned PSBT embedding an XChain ACTION payload. The caller signs and broadcasts.",
-      "description": "Encoding auto-selects OP_RETURN for payloads ≤76 bytes, else P2SH (two-transaction flow: call once for the funding tx, then again with p2shHash/p2shHex to build the reveal tx). rawData is decoded as Latin-1 so arbitrary bytes round-trip losslessly. Dogecoin has no segwit: P2WSH and TAPROOT encodings are rejected on DOGE networks. encoding:\"TAPROOT\" (BTC/LTC; explicit, or selected by AUTO for a tapscript-capable signer) normally uses a single-call two-transaction flow: the result carries the commit PSBT (psbt), the pre-built reveal PSBT (revealPsbt) and an `envelope` recovery record ({commitTxid, commitVout, commitValue, commitAddress, internalPubkey, tapleafHash, controlBlock, dust, revealFee}) that the wallet must persist durably BEFORE broadcasting the commit; sign both, broadcast commit then reveal. A P2PKH or P2SH-P2WPKH source uses the two-step variant: options.twoStepEnvelope returns only the commit PSBT and envelope leaf, then replaying create_tx with options.envelopeCommitHex set to the fully signed commit returns the reveal PSBT in psbt, built against the signed commit txid. TAPROOT requires compressedPubKey (the envelope internal key), native-segwit inputs on the one-call path, and accepts payloads up to the 390,000-byte envelope ceiling. Caller customOutputs cannot use TAPROOT because commit-side payments are not credited to the reveal action; AUTO uses P2WSH instead, while the protocol feeQuote output remains valid on the TAPROOT commit. An unknown top-level param is refused with -32602 rather than ignored, as unknown options keys are.",
+      "description": "Encoding auto-selects OP_RETURN for payloads ≤76 bytes, else P2SH (two-transaction flow: call once for the funding tx, then again with p2shHash/p2shHex to build the reveal tx). rawData is decoded as Latin-1 so arbitrary bytes round-trip losslessly. Dogecoin has no segwit: P2WSH and TAPROOT encodings are rejected on DOGE networks. encoding:\"TAPROOT\" (BTC/LTC; explicit, or selected by AUTO for a tapscript-capable signer) normally uses a single-call two-transaction flow: the result carries the commit PSBT (psbt), the pre-built reveal PSBT (revealPsbt) and an `envelope` recovery record ({commitTxid, commitVout, commitValue, commitAddress, internalPubkey, tapleafHash, controlBlock, dust, revealFee}) that the wallet must persist durably BEFORE broadcasting the commit; sign both, broadcast commit then reveal. A P2PKH or P2SH-P2WPKH source uses the two-step variant: options.twoStepEnvelope returns only the commit PSBT and envelope leaf, then replaying create_tx with options.envelopeCommitHex set to the fully signed commit returns the reveal PSBT in psbt, built against the signed commit txid. On a mainnet the commit of either form also holds money, as far as its change allows, for a reveal at up to 3 base units per vB, and the reveal pays its own rate and returns the rest as change. The reveal of a single-call pair has a fixed fee: if the node minimum passes it, replay create_tx with options.envelopeCommitHex for a new reveal, or cancel. TAPROOT requires compressedPubKey (the envelope internal key), native-segwit inputs on the one-call path, and accepts payloads up to the 390,000-byte envelope ceiling. Caller customOutputs cannot use TAPROOT because commit-side payments are not credited to the reveal action; AUTO uses P2WSH instead, while the protocol feeQuote output remains valid on the TAPROOT commit. An unknown top-level param is refused with -32602 rather than ignored, as unknown options keys are.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -234,7 +235,7 @@
           "required": false,
           "schema": {
             "type": "integer",
-            "description": "absolute fee in base units (rejected if over the fee-rate cap). It may be raised to carry unconfirmed ancestors or meet the transaction fee floor; any raise is reported in warnings and the final charged amount is returned as fee."
+            "description": "absolute fee in base units (rejected if over the fee-rate cap). It may be raised to carry unconfirmed ancestors or to the least the node relays the transaction for; any raise is reported in warnings and the final charged amount is returned as fee."
           }
         },
         {
@@ -242,7 +243,7 @@
           "required": false,
           "schema": {
             "type": "integer",
-            "description": "fee rate in base units per kB (clamped to the fee-rate cap)"
+            "description": "fee rate in base units per kB (clamped to the fee-rate cap); omitted, the rate is the next-block estimate and no less than the high tier of estimate_fee"
           }
         },
         {
@@ -384,7 +385,7 @@
             },
             "warnings": {
               "type": "array",
-              "description": "present only when the built transaction carries a caveat the caller should see before signing; each entry is {code, message}. FEE_RAISED_FOR_ANCESTORS reports a CPFP uplift, FEE_RAISED_TO_DUST_FLOOR reports a transaction fee floor raise, and REVEAL_PREFUND_RAISED reports extra value reserved for a reveal package. ENVELOPE_DUST_MISMATCH means reveal dust differs from the caller-provided commit envelope dust and changes the reveal miner fee. RAWDATA_ONLY_NOT_DECODED means rawData sent without data is not indexed as an ACTION. REVEAL_LEG_UNDERSIZED means a P2SH or P2WSH reveal lacks a relay-floor value output or its value outputs leave less fee than requested. REVEAL_FEE_OVER_BACKSTOP means a padded P2WSH reveal exceeds the node-anchored burn ceiling; review the fee before signing.",
+              "description": "present only when the built transaction carries a caveat the caller should see before signing; each entry is {code, message}. FEE_RAISED_FOR_ANCESTORS reports a CPFP uplift, FEE_RAISED_TO_RELAY_MINIMUM reports a transaction fee floor raise, and REVEAL_PREFUND_RAISED reports extra value reserved for a reveal package. ENVELOPE_DUST_MISMATCH means reveal dust differs from the caller-provided commit envelope dust and changes the reveal miner fee. RAWDATA_ONLY_NOT_DECODED means rawData sent without data is not indexed as an ACTION. REVEAL_LEG_UNDERSIZED means a P2SH or P2WSH reveal lacks a relay-floor value output or its value outputs leave less fee than requested. REVEAL_FEE_OVER_BACKSTOP means a padded P2WSH reveal exceeds the node-anchored burn ceiling; review the fee before signing.",
               "items": {
                 "type": "object",
                 "properties": {
@@ -480,7 +481,7 @@
           "required": false,
           "schema": {
             "type": "integer",
-            "description": "fee rate in base units per kB (clamped to the fee-rate cap)"
+            "description": "fee rate in base units per kB (clamped to the fee-rate cap); omitted, the rate is the next-block estimate and no less than the high tier of estimate_fee"
           }
         },
         {

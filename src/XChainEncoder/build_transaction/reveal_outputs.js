@@ -27,6 +27,7 @@ const { packageFeeUpliftSatoshis, maxCpfpUpliftSat, backstopReferenceFeePerBytes
 const { resolveCallerAddress } = require('../request_resolution.js')
 const { revealNeedsFloorPad } = require('./script_hash_legs.js')
 const { estimateRevealSizes, wantedRevealFee, feeLeavingSweep, judgeRevealFee, refuseOpenKeyForm, judgePaddedRevealFee } = require('./reveal_fee_checks.js')
+const { revealRateFee } = require('./relay_fee_floor.js')
 
 // The change output, then the P2WSH reveal's stripped-size floor pad.
 function emitChangeAndPad(build){
@@ -81,7 +82,7 @@ function* sweepP2shReveal(build){
     // marker, every satoshi of the legs goes to miners, and the SDK's
     // FULL_BURN_FEE guard (correctly) refuses to sign, stranding the
     // confirmed commit. The fee the reveal keeps is the larger of the
-    // dust-/explicit-fee-floored estimatedFee above and the same
+    // caller's explicit fee and the same
     // whole-reveal size estimate the funding side used (estimateP2shRevealTx,
     // at this call's fee rate, including the emitted customOutputs' bytes);
     // everything above it returns to `change` or the caller's own address.
@@ -96,7 +97,7 @@ function* sweepP2shReveal(build){
         // estimatedFee already carries the soft-dust surcharge. Compare the two base
         // fees, then put that surcharge back exactly once after the larger base wins.
         const surcharge = softDustSurcharge || 0
-        let revealFeeKept = feeForVsize(revealSizeForFee, feePerBytes, SATOSHI_UNIT)
+        let revealFeeKept = revealRateFee(revealSizeForFee, feePerBytes, build.relayFeePerKb)
         const estimatedBaseFee = estimatedFee - surcharge
         if (revealFeeKept < estimatedBaseFee){
             revealFeeKept = estimatedBaseFee

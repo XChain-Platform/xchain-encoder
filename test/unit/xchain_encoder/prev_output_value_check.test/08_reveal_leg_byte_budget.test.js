@@ -28,7 +28,7 @@ const PAYLOAD = actions.makeBroadcast('reveal leg budget '.repeat(90)).data
 // Build the commit, then rebuild its unsigned transaction as the caller's p2shHex.
 async function fundingTx (encoder) {
   const funding = await encoder.createTransaction(
-    [makeUtxo(DOGE, TXID_A, 0, 100000000)], DOGE_ADDR, null, PAYLOAD, null, 10000, false, null,
+    [makeUtxo(DOGE, TXID_A, 0, 100000000)], DOGE_ADDR, null, PAYLOAD, null, 100000, false, null,
     DOGE_ADDR, null, null, null, true, 0.00001
   )
   const tx = new bitcoin.Transaction()
@@ -39,7 +39,7 @@ async function fundingTx (encoder) {
 
 function buildReveal (encoder, tx) {
   return encoder.createTransaction(
-    [], DOGE_ADDR, null, PAYLOAD, null, 10000, false, null, DOGE_ADDR,
+    [], DOGE_ADDR, null, PAYLOAD, null, 100000, false, null, DOGE_ADDR,
     tx.getId(), tx.toHex(), null, false, 0.00001
   )
 }

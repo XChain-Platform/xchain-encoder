@@ -47,24 +47,24 @@ async function build (values) {
   return { inputs: result.psbt.txInputs.length, fee: total - paid, encoder }
 }
 
-describe('DOGE selection target covers the dust floor plus surcharge', () => {
-  for (const values of [[1150000, 1000000], [1000000, 1150000]]) {
+describe('DOGE selection target covers the relay minimum plus surcharge', () => {
+  for (const values of [[1100200, 1100300], [1100300, 1100200]]) {
     it(`funds a sub-soft-dust payment from ${values.join(' + ')}`, async () => {
       const { inputs, fee, encoder } = await build(values)
       assert.strictEqual(inputs, 2)
-      assert.ok(fee >= encoder.dustAmount + 1000000, `fee ${fee}`)
+      assert.ok(fee >= 1000000 + 300 && fee < 1000000 + encoder.dustAmount, `fee ${fee}`)
     })
   }
 
   it('stops at an input set that funds the payment and fee exactly', async () => {
-    // 600000 + 600000 covers the 100000 payment plus the 1100000 fee with zero change;
-    // a third input would leave 600000, under the output floor, as extra fee.
+    // 600000 + 600000 covers the 100000 payment plus the surcharged fee; the rest is
+    // under the output floor, as a third input would leave it too.
     const { inputs } = await build([600000, 600000, 600000])
     assert.strictEqual(inputs, 2)
   })
 
-  it('still refuses a true shortfall with a single 1150000 input', async () => {
-    await assert.rejects(() => build([1150000]), (err) => {
+  it('still refuses a true shortfall with a single 1100200 input', async () => {
+    await assert.rejects(() => build([1100200]), (err) => {
       assert.ok(/insufficient funds/i.test(`${err.code} ${err.reason} ${err.message}`), String(err.message))
       return true
     })

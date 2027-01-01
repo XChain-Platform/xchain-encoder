@@ -302,7 +302,7 @@ describe('E2E-7: Complex Parameter & Edge Case Handling', () => {
       assert.ok(msOutput, 'MULTISIGN output should use custom dust')
     })
 
-    it('fee floor still uses network dustAmount, not custom', async () => {
+    it('a custom dust never sets the fee, which follows the rate', async () => {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = stdUtxo()
@@ -317,8 +317,8 @@ describe('E2E-7: Complex Parameter & Edge Case Handling', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => Number(o.value) > 0)
       const impliedFee = 100000000 - Number(changeOutput.value)
-      assert.ok(impliedFee >= encoder.dustAmount,
-        `fee ${impliedFee} should be >= network dust ${encoder.dustAmount}, not custom 100`)
+      assert.strictEqual(impliedFee, result.fee)
+      assert.ok(impliedFee > 100 && impliedFee < encoder.dustAmount, `fee ${impliedFee} should follow the rate`)
     })
   })
 })

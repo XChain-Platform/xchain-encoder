@@ -156,21 +156,22 @@ describe('bitcoin-regtest create_tx over HTTP: a reveal by bech32 address whose 
   })
 })
 
-// Commit and reveal digests of compressed keys, recorded before 04 keys were accepted.
+// Commit and reveal digests of compressed keys. The ones above the relay rate were recorded
+// before 04 keys were accepted; the ones at it, when the fee stopped following the dust amount.
 const RECORDED_FOREIGN = {
   'bitcoin-regtest': '5f89a3e1906b37e3 2f589476efcffd2e',
   'dogecoin-regtest': '05a422b78ce00eed 14f56fe573a999b7',
-  bech32: 'f2622a0e2588709a 7ab3721ccf2c54bf'
+  bech32: 'd37b5211de7a9329 da857226d6a745ac'
 }
 const RECORDED_SETTLED = {
   'bitcoin-regtest': {
-    compressedPubKey: 'f2622a0e2588709a 5262702d8c687d94',
-    draft: 'd9a6b05c190b3a4f 3e5fe32fb7564cc3',
-    ownSegwit: '1bd6ee4c8fc3911c f3cf7265d7b21497'
+    compressedPubKey: 'd37b5211de7a9329 5521493c341a0531',
+    draft: '336fbd32b6073b09 586796d5070e64b7',
+    ownSegwit: '816be31df766e65e 294846704a7a486f'
   },
-  'dogecoin-regtest': { compressedPubKey: '2f4178462ead43a4 0e33b217bff6eff6', draft: '62cc50531fc5fc78 639867a49aa743b8' }
+  'dogecoin-regtest': { compressedPubKey: 'a8c91129c3ec01de 97fc2032c63ecdab', draft: 'b7de15ae6b5fedd9 7b88be9590000a4d' }
 }
 const RECORDED_SHOWN = {
-  'bitcoin-regtest': ['d9a6b05c190b3a4f 7ce5a0af2cd4fe69', '1bd6ee4c8fc3911c a1fac609ea1fc610'],
-  'dogecoin-regtest': ['62cc50531fc5fc78 37c3b4a740612f61']
+  'bitcoin-regtest': ['336fbd32b6073b09 0c8a09c20202ad9c', '816be31df766e65e 3fae4bbf8bed8d68'],
+  'dogecoin-regtest': ['b7de15ae6b5fedd9 ff40de5579f49c95']
 }

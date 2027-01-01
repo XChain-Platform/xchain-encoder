@@ -193,7 +193,7 @@ describe('XChainEncoder P2SH reveal headroom', () => {
     const encoder = makeEncoder(DOGE)
     // 101 koinu/byte: every size-based estimate is far below the output floor, so the
     // leg is floor (leg value) + floor (reveal change headroom), the 0.01 DOGE soft
-    // limit on Dogecoin; the reveal fee still floors at the pinned hard dust.
+    // limit on Dogecoin; the reveal keeps only the fee its size asks for.
     const funding = await buildFunding(encoder, DOGE, 'P2SH', 101000, 120)
     const legs = legOutputs(funding)
     assert.strictEqual(legs.length, 1)
@@ -202,7 +202,7 @@ describe('XChainEncoder P2SH reveal headroom', () => {
 
     const reveal = await buildReveal(encoder, DOGE, 'P2SH', 101000, 120, funding)
     const totalOut = reveal.outs.reduce((s, o) => s + Number(o.value), 0)
-    assert.strictEqual(totalOut, 2 * DOGE_SOFT_DUST - DOGE_DUST, 'one hard dust stays as the reveal fee; the rest sweeps back')
+    assert.strictEqual(totalOut, 2 * DOGE_SOFT_DUST - 101 * 382, '382 bytes at the rate stay as the reveal fee; the rest sweeps back')
   })
 
   it('scales the leg with the fee rate and with the payload size', async () => {

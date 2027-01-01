@@ -183,6 +183,22 @@ module.exports = {
         }
     },
 
+    // The node answers this cheaply, unlike a listing of the mempool itself.
+    async getMempoolInfo(){
+        try {
+            const response = await axios.post(this.url, {
+                jsonrpc: '2.0', method: 'getmempoolinfo', params: [], id: 1,
+            }, {
+                auth: { username: this.rpcUser, password: this.rpcPassword },
+                timeout: RPC_TIMEOUT,
+            });
+            if (response.data && response.data.result) return response.data.result;
+            throw new Error('Error getting mempool info' + rpcErrorDetail(response.data));
+        } catch (error) {
+            throw nodeRequestError(error);
+        }
+    },
+
     async isRegtest(){
         return (await this.chainName()) === 'regtest';
     },

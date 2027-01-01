@@ -30,16 +30,8 @@ const {
   buildRawTxHex
 } = require('../integration/helpers/utxoFactory')
 
-// These boundary tests encode BITCOIN fee semantics (dust = 546, sub-dust fees
-// floored to 546, explicit fees honored). The default network was mislabeled
-// 'dogecoin-regtest', whose dust threshold is 100000 (Dogecoin's min-fee is much
-// higher), so every 546-expectation failed. Use bitcoin-regtest to match the
-// expectations the assertions actually encode. DOGE's high-dust floor is covered
-// by its own case below.
+// These boundary tests encode BITCOIN fee semantics (explicit fees honored).
 const NETWORK = 'bitcoin-regtest'
-const BTC_DUST = 546
-const LTC_DUST = 5460
-const DOGE_DUST = 100000
 
 // A zero or negative rate is a caller error at the library boundary, the same
 // refusal the API validator gives, so it never reaches the fee arithmetic.
@@ -50,7 +42,7 @@ function isNonPositiveRateRefusal (err) {
 }
 
 // Pins the refusal of a zero rate, then returns the fee of the same build with
-// no rate, where the node estimate is floored to the network's dust amount.
+// no rate, which pays the node estimate for the transaction's own size.
 async function nodeEstimateFeeAfterZeroRateRefusal (network) {
   const encoder = makeEncoder(network)
   const address = getTestAddress(network)
@@ -71,23 +63,17 @@ async function nodeEstimateFeeAfterZeroRateRefusal (network) {
 
 describe('Fee Calculation Boundaries', () => {
 
-  describe('feePerKb = 0 → refused; the node estimate floors to dustAmount', () => {
-    it('BTC: fee floors to 546 sats', async () => {
-      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal(NETWORK)
-      assert.strictEqual(impliedFee, BigInt(BTC_DUST),
-        `fee should be floored to dustAmount (${BTC_DUST}), got ${impliedFee}`)
+  describe('feePerKb = 0 → refused; the node estimate pays for size, never the dust amount', () => {
+    it('BTC: 1 sat/vB for the estimated size', async () => {
+      assert.strictEqual(await nodeEstimateFeeAfterZeroRateRefusal(NETWORK), 150n)
     })
 
-    it('LTC: fee floors to 5460 sats', async () => {
-      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal('litecoin-regtest')
-      assert.strictEqual(impliedFee, BigInt(LTC_DUST),
-        `LTC fee should be floored to ${LTC_DUST}, got ${impliedFee}`)
+    it('LTC: 1 litoshi/vB for the estimated size', async () => {
+      assert.strictEqual(await nodeEstimateFeeAfterZeroRateRefusal('litecoin-regtest'), 150n)
     })
 
-    it('DOGE: fee floors to 100000 sats (Dogecoin high dust threshold)', async () => {
-      const impliedFee = await nodeEstimateFeeAfterZeroRateRefusal('dogecoin-regtest')
-      assert.strictEqual(impliedFee, BigInt(DOGE_DUST),
-        `DOGE fee should be floored to ${DOGE_DUST}, got ${impliedFee}`)
+    it('DOGE: 1 koinu/byte for the estimated size', async () => {
+      assert.strictEqual(await nodeEstimateFeeAfterZeroRateRefusal('dogecoin-regtest'), 261n)
     })
   })
 })
@@ -212,9 +198,8 @@ describe('Fee Calculation Boundaries', () => {
       // was not rounded (feeForVsize rounds it up) could not be represented.
       assert.strictEqual(typeof changeOutput.value, 'bigint',
         'fee should be an integer')
-      assert.ok(impliedFee >= BigInt(BTC_DUST), 'fee should be at least dust')
       // At this rate the dust floor binds, so the fee is exactly the floor.
-      assert.strictEqual(impliedFee, BigInt(BTC_DUST))
+      assert.strictEqual(impliedFee, 500n, '150 bytes at 3.3333 sat, rounded up')
     })
   })
 })

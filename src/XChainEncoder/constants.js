@@ -74,8 +74,9 @@ const FLAT_RELAY_DUST_COINS = ['DOGE']
 // supplies none, applied on test chains only. estimatesmartfee needs a populated
 // fee market to mean anything; a quiet test chain returns a large fallback at
 // every confirmation target, which prices an ordinary action above the balance
-// funding it and fails the build outright. Mainnet is deliberately unclamped:
-// there the estimate is real and a ceiling would underpay a genuine fee spike.
+// funding it and fails the build outright. Mainnet has no fixed ceiling: there the
+// estimate is real and one would underpay a genuine fee spike. Dogecoin mainnet
+// has the rule below, which lifts itself when blocks fill up.
 // This bounds only the rate CHOSEN on the caller's behalf, never a rate the
 // caller supplied and never the anchor the fee-drain caps derive from.
 const DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE = 20
@@ -92,6 +93,34 @@ const TEST_NETWORK_SUFFIXES = ['-testnet', '-testnet4', '-regtest', '-signet']
 // relayfee (BTC-or-coin per kB): ten times the floor, Dogecoin's published
 // recommended rate (0.01 DOGE/kB) and 10 sat/vB on BTC/LTC test chains.
 const SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER = 10
+
+// Ceiling on the SUGGESTED rate of a mainnet whose node over-answers while blocks
+// have room: many Dogecoin miners take only 0.5 DOGE/kB and over, the rest take
+// 0.01. While the mempool fits in one block (blockBytes), each tier listed stays
+// within its multiple of the node's own rate for targetBlocks. That rate rises once
+// cheap payments stop confirming, and the ceiling with it. The high tier is not
+// listed: only the node's own answer reaches the strict miners, so only it is
+// faster. It bounds a suggestion only, never a caller's rate or cap.
+const QUIET_SUGGESTED_FEE_BY_NETWORK = {
+    'dogecoin-mainnet': { blockBytes: 750000, targetBlocks: 12, multiplier: { low: 1, medium: 2 } }
+}
+
+// Suggested rates (base units per vByte) for a mainnet node that answers but has
+// no estimate yet, such as one that just started. A quote only: a build that
+// names no rate still refuses without an estimate. Each stays within 100 times the
+// relay floor, the cap a build puts on a named rate when there is no estimate.
+const NO_ESTIMATE_SUGGESTED_FEE_BY_NETWORK = {
+    'bitcoin-mainnet': { low: 1, medium: 6, high: 10 },
+    'litecoin-mainnet': { low: 1, medium: 1, high: 2 },
+    'dogecoin-mainnet': { low: 1000, medium: 2000, high: 5000 }
+}
+
+// The rate (base units per vByte) a mainnet envelope commit holds money for, so a reveal
+// built after the node's minimum has risen still relays. A node that starts to evict
+// asks for its relay step over what it dropped, 1 on Litecoin and older Bitcoin nodes, so a
+// quiet 1 becomes 2 or a little more. It is money held, not a fee: the reveal pays back
+// what it does not need.
+const ENVELOPE_REVEAL_ROOM_PER_VBYTE = 3
 
 // Hard ceiling (base units) on what CPFP package sizing may ADD to one
 // transaction's fee, on top of every rate cap the build already enforces. The
@@ -142,4 +171,4 @@ const Encoding = {
     AUTO: "AUTO"
 }
 
-module.exports = { logger, OP_RETURN_SIZE, P2SH_SIZE, PW2SH_SIZE, MULTISIGN_SIZE, MAGIC_WORD, TAPROOT_ENVELOPE_CHUNK_SIZE, TAPROOT_LEAF_VERSION, TAPROOT_ENVELOPE_FORMAT_V0, SATOSHI_UNIT, MAX_SAFE_SATOSHI_BIG, SOFT_DUST_FLOOR_BY_COIN, DUST_RELAY_FEE_PER_BYTE_BY_COIN, FLAT_RELAY_DUST_COINS, DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE, TEST_NETWORK_SUFFIXES, SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER, DEFAULT_MAX_CPFP_UPLIFT_SAT, DEFAULT_MAX_FEE_RATE_MULTIPLIER, BURN_BACKSTOP_MULTIPLIER, RESERVATION_TTL_MS, Encoding }
+module.exports = { logger, OP_RETURN_SIZE, P2SH_SIZE, PW2SH_SIZE, MULTISIGN_SIZE, MAGIC_WORD, TAPROOT_ENVELOPE_CHUNK_SIZE, TAPROOT_LEAF_VERSION, TAPROOT_ENVELOPE_FORMAT_V0, SATOSHI_UNIT, MAX_SAFE_SATOSHI_BIG, SOFT_DUST_FLOOR_BY_COIN, DUST_RELAY_FEE_PER_BYTE_BY_COIN, FLAT_RELAY_DUST_COINS, DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE, TEST_NETWORK_SUFFIXES, SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER, QUIET_SUGGESTED_FEE_BY_NETWORK, NO_ESTIMATE_SUGGESTED_FEE_BY_NETWORK, ENVELOPE_REVEAL_ROOM_PER_VBYTE, DEFAULT_MAX_CPFP_UPLIFT_SAT, DEFAULT_MAX_FEE_RATE_MULTIPLIER, BURN_BACKSTOP_MULTIPLIER, RESERVATION_TTL_MS, Encoding }

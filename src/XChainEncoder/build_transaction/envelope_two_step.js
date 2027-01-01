@@ -14,9 +14,10 @@
 
 const bitcoin = require('bitcoinjs-lib')
 const { OperationalError, ParamTypeError, ParamRangeError } = require('../../build/errors')
-const { TAPROOT_LEAF_VERSION, Encoding, SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, MAX_SAFE_SATOSHI_BIG, logger } = require('../constants.js')
+const { TAPROOT_LEAF_VERSION, Encoding, SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, MAX_SAFE_SATOSHI_BIG, ENVELOPE_REVEAL_ROOM_PER_VBYTE, logger } = require('../constants.js')
 const { envelopeTapLeafHash } = require('../script_amount_helpers.js')
-const { backstopReferenceFeePerBytes, feeForVsize } = require('../fee_policy.js')
+const { backstopReferenceFeePerBytes, feeForVsize, isTestNetworkKey } = require('../fee_policy.js')
+const { minimumRelayFee } = require('./relay_fee_floor.js')
 const { validateDust } = require('../../common/validator/fee_and_utxo_checks.js')
 
 function hasUnlockingData(input){
@@ -57,19 +58,54 @@ function exactCommitValue(raw){
     return Number(raw)
 }
 
+// The money a commit holds beside its reveal fee, for a reveal or cancel at a higher node
+// minimum. At least the dust amount is held in all, which encoders up to 1.0.13 ask of a
+// commit. It is worked out from the reveal alone, so a later reveal call knows what the
+// commit call added. A test chain reads no mempool, so its minimum never rises and it holds nothing.
+function revealRoom(context){
+    if (isTestNetworkKey(this.networkKey)) return 0
+    const held = Math.max(this.dustAmount, context.revealVsize * ENVELOPE_REVEAL_ROOM_PER_VBYTE)
+    return Math.max(0, held - context.revealFee)
+}
+
+// Move that room out of change into the commit output, for a one-call pair and a two-step
+// commit alike. Change keeps the output floor, so the room never refuses a build, drops a
+// change output or adds to a fee. A remainder under that floor would go to the miner, so
+// what the room can take of it is held too. The package prefund has already raised
+// revealFee, and the reveal must keep that as fee, so the room is sized from the reveal's
+// own rate.
+function holdRevealRoom(build){
+    const { envelopeContext: context, revealPrefund, estimatedFee, inputSatoshis, outputSatoshis, change, psbt } = build
+    if (!context || !change) return
+    const prefund = build.revealPrefundRaise ? build.revealPrefundRaise.applied : 0
+    const room = revealRoom.call(this, { ...context, revealFee: context.revealFee - prefund })
+    const left = inputSatoshis - outputSatoshis - BigInt(estimatedFee)
+    const floor = BigInt(this.outputFloor)
+    const spare = left < floor ? left : left - floor
+    const held = spare < BigInt(room) ? Number(spare) : room
+    if (held <= 0) return
+    this.raiseOutputValue(psbt, revealPrefund.outputIndex, held)
+    context.commitValue += held
+    build.outputSatoshis = outputSatoshis + BigInt(held)
+}
+
+// The fee a reveal keeps of what its commit holds: what this call's rate asks for, plus
+// anything held past the room, which is the commit's package prefund. The rest is change.
+function revealFeeOf(context, fundedFee, room, ceiling){
+    if (fundedFee > ceiling) return context.revealFee
+    return Math.min(fundedFee, Math.max(context.revealFee, fundedFee - room))
+}
+
 function bindSignedCommitValue(build, tx, commitVout){
     const context = build.envelopeContext
     const actualValue = exactCommitValue(tx.outs[commitVout].value)
     const commitDust = build.options.envelopeDust === undefined
         ? null : validateDust(build.options.envelopeDust, 'options.envelopeDust')
-    build.envelopeDustMismatch = commitDust !== null && commitDust !== build.finalDust
-        ? { commitDust, revealDust: build.finalDust } : null
     const pad = context.revealPadNeeded ? this.outputFloor : 0
     const fundedFee = actualValue - build.finalDust - pad
-    const relayFee = feeForVsize(context.revealVsize, build.relayFeePerKb / 1000, SATOSHI_UNIT)
-    const minimumFee = Math.max(this.dustAmount, relayFee)
+    const minimumFee = minimumRelayFee(context.revealVsize, build.relayFeePerKb)
     if (fundedFee < minimumFee){
-        throw new OperationalError('ENVELOPE_COMMIT_UNDERFUNDED', `envelope commit leaves a ${fundedFee} satoshi reveal fee, below the ${minimumFee} satoshi minimum; recover it with create_envelope_cancel_tx`)
+        throw new OperationalError('ENVELOPE_COMMIT_UNDERFUNDED', `envelope commit leaves a ${fundedFee} satoshi reveal fee, below the ${minimumFee} satoshi minimum; build the commit again if it is not sent yet, else recover it with create_envelope_cancel_tx`)
     }
     const reference = backstopReferenceFeePerBytes(build)
     if (!(reference > 0)) throw new Error('Reveal fee safety cannot be verified without a node or relay fee reference')
@@ -79,8 +115,14 @@ function bindSignedCommitValue(build, tx, commitVout){
     if (fundedFee < context.revealFee){
         logger.warn(`Envelope commit funds ${fundedFee} satoshis for the reveal, under the ${context.revealFee} this call's rate asks for; its change output stays a CPFP handle`)
     }
-    if (fundedFee <= ceiling) context.revealFee = fundedFee
-    else logger.warn(`Envelope commit funds ${fundedFee} satoshis for the reveal, above the burn ceiling; returning the excess as reveal change`)
+    const feeOf = funded => revealFeeOf(context, funded, revealRoom.call(this, context), ceiling)
+    const fee = feeOf(fundedFee)
+    if (commitDust !== null && commitDust !== build.finalDust){
+        build.envelopeDustMismatch = { commitDust, revealDust: build.finalDust,
+            feeChange: fee - feeOf(fundedFee + build.finalDust - commitDust) }
+    }
+    context.revealFee = fee
+    if (fundedFee > ceiling) logger.warn(`Envelope commit funds ${fundedFee} satoshis for the reveal, above the burn ceiling; returning the excess as reveal change`)
 }
 
 function controlBlockFor(envelopeContext, network){
@@ -181,14 +223,14 @@ function finishTwoStepReveal(build){
         envelope: envelopeRecord(envelopeContext, commitTxid, commitVout, controlBlock)
     }
     if (build.envelopeDustMismatch){
-        const { commitDust, revealDust } = build.envelopeDustMismatch
-        const direction = revealDust < commitDust
-            ? `${commitDust - revealDust} satoshis becomes additional reveal miner fee`
-            : `the reveal miner fee is reduced by ${revealDust - commitDust} satoshis`
+        const { commitDust, revealDust, feeChange } = build.envelopeDustMismatch
+        let direction = 'the reveal miner fee stays the same'
+        if (feeChange > 0) direction = `${feeChange} satoshis becomes additional reveal miner fee`
+        else if (feeChange < 0) direction = `the reveal miner fee is reduced by ${-feeChange} satoshis`
         result.warnings = [{ code: 'ENVELOPE_DUST_MISMATCH', message:
             `reveal dust ${revealDust} differs from commit envelope dust ${commitDust}; ${direction}` }]
     }
     return result
 }
 
-module.exports = { prepareTwoStepReveal, finishTwoStepCommit, finishTwoStepReveal }
+module.exports = { holdRevealRoom, prepareTwoStepReveal, finishTwoStepCommit, finishTwoStepReveal }

@@ -24,6 +24,7 @@ const { parseSatoshiAmount, assertPaymentOverDust } = require('../../common/vali
 const { SATOSHI_UNIT, BURN_BACKSTOP_MULTIPLIER, Encoding } = require('../constants.js')
 const { resolveCallerAddress, callerPubkeyLength } = require('../request_resolution.js')
 const { emitP2shChunk, emitP2wshChunk } = require('./script_hash_legs.js')
+const { revealRateFee } = require('./relay_fee_floor.js')
 const { backstopReferenceFeePerBytes, feeForVsize, softDustSurchargeFor } = require('../fee_policy.js')
 const { softDustFloorFor, bareMultisigRelayDustFor } = require('../script_amount_helpers.js')
 const { ParamRangeError } = require('../../build/errors')
@@ -88,8 +89,8 @@ function priceRevealCustomOutputs(build){
     }
     // Round UP: a truncated fraction of a satoshi is exactly the kind of
     // off-by-one that lands the reveal a hair under the relay floor.
-    let revealCustomOutputsFee = (revealCustomOutputsBytes > 0 && feePerBytes > 0)
-        ? feeForVsize(revealCustomOutputsBytes, feePerBytes, SATOSHI_UNIT)
+    let revealCustomOutputsFee = (revealCustomOutputsBytes > 0)
+        ? revealRateFee(revealCustomOutputsBytes, feePerBytes, build.relayFeePerKb)
         : 0
     // A reveal payment under the coin's soft dust limit also costs the reveal that
     // limit in relay fee, and only the first leg can carry it.
@@ -271,10 +272,7 @@ function emitEnvelopeCommit(build, nextDataBuffer){
     const revealPadNeeded = !!(envStrippedFloor && (10 + 41 + revealChangeOutBytes) < envStrippedFloor)
     const revealOutputsBytes = revealChangeOutBytes + (revealPadNeeded ? revealChangeOutBytes : 0)
     const revealVsize = TxSizeEstimator.estimateEnvelopeRevealTx(nextDataBuffer.length, revealOutputsBytes, envStrippedFloor)
-    let revealFee = feeForVsize(revealVsize, feePerBytes, SATOSHI_UNIT)
-    if (revealFee < this.dustAmount){
-        revealFee = this.dustAmount
-    }
+    const revealFee = revealRateFee(revealVsize, feePerBytes, build.relayFeePerKb)
     assertRevealFeeSafe(build, revealVsize, revealFee, this.dustAmount)
     const commitValue = revealFee + finalDust + (revealPadNeeded ? this.outputFloor : 0)
 

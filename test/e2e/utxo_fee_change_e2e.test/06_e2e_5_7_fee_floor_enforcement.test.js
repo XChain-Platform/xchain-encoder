@@ -34,14 +34,13 @@ const {
 const actions = require('../../integration/helpers/actionFactory')
 
 // BTC semantics: the change/fee assertions assume the supplied fee (10000) is
-// honored. DOGE floors sub-100000 fees, which would skew these. The dust-floor
-// tests below read encoder.dustAmount dynamically, so they hold on bitcoin too.
+// honored.
 const NETWORK = 'bitcoin-regtest'
 
 describe('E2E-5: UTXO, Fee, and Change Integration', () => {
 
   describe('E2E-5.7: Fee floor enforcement', () => {
-    it('floors fee to dustAmount when computed fee is lower', async () => {
+    it('pays the relay minimum for its size, not the dust amount', async () => {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = makeUtxo(NETWORK, TXID_A, 0, 100000000)
@@ -55,8 +54,8 @@ describe('E2E-5: UTXO, Fee, and Change Integration', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => Number(o.value) > 0)
       const impliedFee = 100000000 - Number(changeOutput.value)
-      assert.ok(impliedFee >= encoder.dustAmount,
-        `fee ${impliedFee} should be >= dustAmount ${encoder.dustAmount}`)
+      assert.strictEqual(impliedFee, result.fee)
+      assert.ok(impliedFee >= 150 && impliedFee < 300, `fee ${impliedFee} should be 1 sat/vB`)
     })
   })
 })

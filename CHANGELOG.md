@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `FEE_RAISED_TO_DUST_FLOOR` warning is replaced by `FEE_RAISED_TO_RELAY_MINIMUM`.
+
+### Fixed
+
+- Keep the slow and normal Dogecoin fee suggestions near what confirms while blocks have room.
+- Keep a mainnet reveal signable when the fee rate rises after its commit and the node still takes what was set aside.
+- Never suggest or build a rate under the minimum of a full node mempool.
+- Refuse a build when a fee cap or an absurd node minimum leaves no rate the node would take.
+- Check a reveal against the current node minimum and refuse one its commit cannot pay for.
+- Suggest a default rate when a mainnet node has no fee estimate yet.
+- A transaction pays the chosen fee rate down to the node's relay minimum instead of at least the coin's dust threshold.
+- A two-step envelope commit holds enough for a reveal built after a modest rise of the node minimum, and the reveal returns what it does not need.
+- A build or envelope cancel that names no fee rate pays at least the fast suggestion.
+- A one-call envelope commit holds the same money for a rebuilt reveal or a cancel, and its reveal returns it.
+- A MULTISIGN build pays for the signature operations a node counts, so it relays at the lowest accepted rate.
+
 ## [1.0.13] - 2026-12-28
 
 ### Changed

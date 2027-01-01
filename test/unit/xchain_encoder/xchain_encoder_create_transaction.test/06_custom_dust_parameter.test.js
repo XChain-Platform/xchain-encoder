@@ -72,12 +72,10 @@ describe('XChainEncoder.createTransaction()', () => {
       for (const o of msOutputs) assert.strictEqual(Number(o.value), Math.max(encoder.outputFloor, 7860), 'the data output sits at the floor')
     })
 
-    it('does NOT override the fee floor (fee floor uses this.dustAmount)', async () => {
+    it('does NOT set the fee, which follows the rate', async () => {
       const encoder = makeEncoder()
       const utxo = makeSegwitUtxo(TXID_A, 0, 100000000)
 
-      // Pass custom dust smaller than network dustAmount
-      // Fee floor should still use this.dustAmount (546), not the custom dust
       const result = await encoder.createTransaction(
         [utxo], TEST_ADDRESS, null,
         'test', null, null, false, null, TEST_ADDRESS,
@@ -87,8 +85,8 @@ describe('XChainEncoder.createTransaction()', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
       const impliedFee = 100000000 - Number(changeOutput.value)
-      assert.ok(impliedFee >= encoder.dustAmount,
-        `fee ${impliedFee} should be >= network dustAmount ${encoder.dustAmount}`)
+      assert.strictEqual(impliedFee, 142)
+      assert.ok(impliedFee < encoder.dustAmount)
     })
   })
 })

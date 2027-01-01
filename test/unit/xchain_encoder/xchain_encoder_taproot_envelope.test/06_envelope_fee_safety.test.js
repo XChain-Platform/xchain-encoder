@@ -140,10 +140,9 @@ describe('TAPROOT envelope cancel relay floor', function () {
     assert.strictEqual(encoder.outpointReservations.size, 0)
   })
 
-  it('allows the dust fee floor to make an automatic cancel relayable', async function () {
-    const encoder = makeEncoder(0.00001, 0.00005)
-    encoder.maxFeePerBytes = 3000 / 1000 / SATOSHI_UNIT
+  it('pays the relay minimum for an automatic cancel, not the dust amount', async function () {
+    const encoder = makeEncoder(0.00001, 0.00001)
     const cancel = await encoder.createEnvelopeCancelTransaction(cancelRecord(encoder))
-    assert.strictEqual(cancel.fee, encoder.dustAmount)
+    assert.strictEqual(cancel.fee, 102)
   })
 })
