@@ -73,7 +73,7 @@ describe('XChainEncoder.createTransaction()', () => {
 
 describe('XChainEncoder.createTransaction()', () => {
   describe('fee handling', () => {
-    it('floors a node-derived fee to dustAmount when computed fee is lower', async () => {
+    it('leaves a node-derived fee under dustAmount when it relays', async () => {
       const encoder = makeEncoder()
       const utxo = makeSegwitUtxo(TXID_A, 0, 100000000)
       const result = await encoder.createTransaction(
@@ -84,8 +84,8 @@ describe('XChainEncoder.createTransaction()', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
       const impliedFee = 100000000 - Number(changeOutput.value)
-      assert.ok(impliedFee >= encoder.dustAmount,
-        `fee ${impliedFee} should be >= dustAmount ${encoder.dustAmount}`)
+      assert.strictEqual(impliedFee, 142)
+      assert.ok(impliedFee < encoder.dustAmount)
     })
 
     it('resolves relayfee when feePerKb is provided', async () => {

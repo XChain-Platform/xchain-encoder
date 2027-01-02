@@ -22,7 +22,7 @@ describe('prev-out value check: legacy exact amounts', () => {
     const result = await buildDoge(encoder, [utxo])
     const prev = bitcoin.Transaction.fromBuffer(result.psbt.data.inputs[0].nonWitnessUtxo)
     assert.strictEqual(BigInt(prev.outs[1].value), 100000000n)
-    assert.strictEqual(sumOutputs(result.psbt) + paidFee(encoder), 100000000n,
+    assert.strictEqual(sumOutputs(result.psbt) + paidFee(), 100000000n,
       'outputs plus the paid fee must spend exactly the on-chain input')
   })
 
@@ -50,7 +50,7 @@ describe('prev-out value check: legacy exact amounts', () => {
     const utxo = makeLegacyUtxo(TXID_A, 0, big)
     attachPrevTxs(encoder, [utxo], DOGE)
     const result = await buildDoge(encoder, [utxo])
-    assert.strictEqual(sumOutputs(result.psbt) + paidFee(encoder), big)
+    assert.strictEqual(sumOutputs(result.psbt) + paidFee(), big)
 
     const encoder2 = makeEncoder(DOGE)
     attachPrevTxs(encoder2, [utxo], DOGE)

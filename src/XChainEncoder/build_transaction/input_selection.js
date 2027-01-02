@@ -26,6 +26,7 @@ const { feeForVsize } = require('../fee_policy.js')
 const { isUnconfirmedUtxo, outpointKey } = require('./input_candidates.js')
 const { nestedP2wpkhRedeem } = require('./nested_segwit.js')
 const { clearsStrippedFloor } = require('./stripped_floor.js')
+const { inputSigopBytes, relayFeeFloor } = require('./relay_fee_floor.js')
 const { createInputQueue, addSelectedInput } = require('./selected_inputs.js')
 const { prepareTwoStepReveal } = require('./envelope_two_step.js')
 
@@ -39,8 +40,8 @@ function initSelection(build){
     if (psbt && psbt.txOutputs.length + 1 > 252) estimatedTxSize = estimatedTxSize + 2
 
     let estimatedFee = 0
-    // The caller's explicit fee as asked, before the dust floor can raise it; errors
-    // name both when they differ.
+    // The caller's explicit fee as asked, before the relay minimum or an ancestor package
+    // can raise it; errors name both when they differ.
     let requestedFee = null
     if (fee != null && fee !== false) {
         // Re-parse with the same exact-integer arbiter the validator uses
@@ -71,10 +72,10 @@ function initSelection(build){
 }
 
 // The fee selection has to cover: the fee the build will finally charge, which the
-// post-selection floor (floorEstimatedFee) never lets fall under the dust threshold.
+// post-selection floor (floorEstimatedFee) never lets fall under the relay minimum.
 // Stopping at the unfloored fee left a fundable spend one input short.
-function selectionTargetFee(estimatedFee, softDustSurcharge){
-    return Math.max(estimatedFee, this.dustAmount + (softDustSurcharge || 0))
+function selectionTargetFee(build, estimatedTxSize, estimatedFee){
+    return Math.max(estimatedFee, relayFeeFloor(build, estimatedTxSize))
 }
 
 // Transaction framing an input adds beyond its own estimated size: the segwit marker
@@ -125,7 +126,7 @@ function* selectInputs(build){
     const prevTxMemo = new Map(), prevTxBudget = { bytes: 0 }
     const inputQueue = createInputQueue(psbt)
     while (nextUtxoIndex < utxos.length){
-        refuseCappedSelection.call(this, build, nextUtxoIndex, inputSatoshis, estimatedFee, selectedInputCount, now)
+        refuseCappedSelection.call(this, build, nextUtxoIndex, inputSatoshis, estimatedTxSize, estimatedFee, selectedInputCount, now)
         const nextUtxo = utxos[nextUtxoIndex]
 
         refuseUnsignableInput.call(this, preparedData, nextUtxo, build.options)
@@ -144,6 +145,7 @@ function* selectInputs(build){
         inputSatoshis = added.inputSatoshis
 
         selectedInputCount = selectedInputCount + 1
+        build.inputSigopBytes = (build.inputSigopBytes || 0) + inputSigopBytes(nextUtxo)
         estimatedTxSize = estimatedTxSize + framingBytesForInput.call(this, build, nextUtxo, selectedInputCount, !!nestedRedeem)
         refuseOverweightSelection(estimatedTxSize, selectedInputCount)
 
@@ -162,7 +164,7 @@ function* selectInputs(build){
         // at sufficiency is exactly the behaviour that made a stuck batch
         // unrescuable through this API. Any surplus goes to change, which
         // the shortfall/change math below already handles.
-        const targetFee = selectionTargetFee.call(this, estimatedFee, softDustSurcharge)
+        const targetFee = selectionTargetFee(build, estimatedTxSize, estimatedFee)
         if (!exactInputs && inputSatoshis >= outputSatoshis + BigInt(targetFee)){
             // The floor check sizes each input's scriptSig from its fields, so attach them first.
             inputQueue.flush()
@@ -175,9 +177,9 @@ function* selectInputs(build){
     Object.assign(build, { estimatedTxSize, estimatedFee, inputSatoshis, selectedInputCount, reservedCandidates })
 }
 
-function refuseCappedSelection(build, nextUtxoIndex, inputSatoshis, estimatedFee, selectedInputCount, now){
+function refuseCappedSelection(build, nextUtxoIndex, inputSatoshis, estimatedTxSize, estimatedFee, selectedInputCount, now){
     if (selectedInputCount < MAX_UTXO_COUNT) return
-    if (remainingCandidatesCanFund.call(this, build, nextUtxoIndex, inputSatoshis, estimatedFee, now)){
+    if (remainingCandidatesCanFund.call(this, build, nextUtxoIndex, inputSatoshis, estimatedTxSize, estimatedFee, now)){
         throw new ParamRangeError(
             `selected input count would exceed the maximum (${MAX_UTXO_COUNT}) inputs for a single transaction`
         )
@@ -190,9 +192,9 @@ function refuseCappedSelection(build, nextUtxoIndex, inputSatoshis, estimatedFee
     )
 }
 
-function remainingCandidatesCanFund(build, nextUtxoIndex, inputSatoshis, estimatedFee, now){
-    const { utxos, exactInputs, firstReservedOutpoint, outputSatoshis, softDustSurcharge, callReservations } = build
-    const required = outputSatoshis + BigInt(selectionTargetFee.call(this, estimatedFee, softDustSurcharge))
+function remainingCandidatesCanFund(build, nextUtxoIndex, inputSatoshis, estimatedTxSize, estimatedFee, now){
+    const { utxos, exactInputs, firstReservedOutpoint, outputSatoshis, callReservations } = build
+    const required = outputSatoshis + BigInt(selectionTargetFee(build, estimatedTxSize, estimatedFee))
     let available = inputSatoshis
     for (let index = nextUtxoIndex; index < utxos.length; index++){
         const candidate = utxos[index]
@@ -270,7 +272,7 @@ function skipReservedInput(callReservations, nextUtxo, exactInputs, firstReserve
 function refuseEmptySelection(build){
     const { selectedInputCount, reservedCandidates, outputSatoshis, estimatedTxSize } = build
     // Report the fee the build would charge, floor included.
-    const estimatedFee = selectionTargetFee.call(this, build.estimatedFee, build.softDustSurcharge)
+    const estimatedFee = selectionTargetFee(build, estimatedTxSize, build.estimatedFee)
     // The caller-facing MAX_UTXO_COUNT cap is intentionally NOT
     // applied to the fetched set before selection (a rich address must
     // stay spendable). Bound the SELECTED input count as a work and PSBT-size

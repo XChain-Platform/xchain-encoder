@@ -45,10 +45,11 @@ function noEstimateRelayMultiplier(){
     return (Number.isFinite(raw) && raw > 0) ? raw : 10
 }
 
-function feeEstimateSanityCeiling(){
+// The most, in coin per kB, this encoder believes from a node about fees on a network.
+function feeEstimateSanityCeiling(network = config.NETWORK){
     const override = parseFloat(config.FEE_ESTIMATE_SANITY_CEILING)
     if (Number.isFinite(override) && override > 0) return override
-    const coin = String(config.NETWORK).split('-')[0].toLowerCase()
+    const coin = String(network).split('-')[0].toLowerCase()
     return DEFAULT_FEE_ESTIMATE_SANITY_CEILING[coin] || DEFAULT_FEE_ESTIMATE_SANITY_CEILING.bitcoin
 }
 

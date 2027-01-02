@@ -182,8 +182,12 @@ async function requireNoEstimateFallback(connector, responseData) {
     if (fallback !== null) return fallback;
     // Keep the node's reason from either HTTP 200 shape: an error body (BTC v28) or
     // modern Core's success body that lists it under result.errors.
-    throw new Error('Error getting smart fee from node' + smartFeeResultErrors(responseData)
+    const failure = new Error('Error getting smart fee from node' + smartFeeResultErrors(responseData)
         + rpcErrorDetail(responseData));
+    // Only a result without a rate means the node has no estimate; an error body, such
+    // as an overloaded node's, says nothing about the fee market.
+    failure.noFeeEstimate = Boolean(responseData && responseData.result);
+    throw failure;
 }
 
 // The non-empty strings in result.errors as a compact suffix, or '' when there are none.

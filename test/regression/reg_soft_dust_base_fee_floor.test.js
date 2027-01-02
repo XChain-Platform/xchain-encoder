@@ -46,7 +46,7 @@ async function buildFee (networkKey, paymentValue) {
   )
   let paid = 0
   for (const o of result.psbt.txOutputs) paid += Number(o.value)
-  return { fee: INPUT_VALUE - paid, dust: encoder.dustAmount }
+  return { fee: INPUT_VALUE - paid, size: result.psbt.data.globalMap.unsignedTx.toBuffer().length }
 }
 
 async function buildP2shRevealFee (paymentValue, payload = P2SH_DATA) {
@@ -81,58 +81,59 @@ async function buildP2shRevealFee (paymentValue, payload = P2SH_DATA) {
   }
 }
 
-describe('soft-dust build keeps the base fee floor', () => {
-  it('unit: floorEstimatedFee lifts a surcharged fee to dustAmount + surcharge', () => {
-    const build = { estimatedFee: 1000001, requestedFee: 1, softDustSurcharge: SURCHARGE }
-    floorEstimatedFee.call({ dustAmount: 100000 }, build)
-    assert.strictEqual(build.estimatedFee, 1100000)
-    assert.deepStrictEqual(build.dustFloorRaise, { from: 1000001, to: 1100000 })
+describe('soft-dust build keeps the relay minimum under the surcharge', () => {
+  const build = (estimatedFee, over = {}) =>
+    ({ estimatedFee, estimatedTxSize: 300, relayFeePerKb: 0.001, softDustSurcharge: 0, ...over })
+
+  it('unit: floorEstimatedFee lifts a surcharged fee to the relay minimum plus the surcharge', () => {
+    const b = build(1000001, { requestedFee: 1, softDustSurcharge: SURCHARGE })
+    floorEstimatedFee.call({}, b)
+    assert.strictEqual(b.estimatedFee, 1030000)
+    assert.deepStrictEqual(b.relayFloorRaise, { from: 1000001, to: 1030000 })
   })
 
-  it('unit: no surcharge keeps the plain dust floor', () => {
-    const build = { estimatedFee: 5, softDustSurcharge: 0 }
-    floorEstimatedFee.call({ dustAmount: 100000 }, build)
-    assert.strictEqual(build.estimatedFee, 100000)
+  it('unit: no surcharge keeps the plain relay minimum', () => {
+    const b = build(5)
+    floorEstimatedFee.call({}, b)
+    assert.strictEqual(b.estimatedFee, 30000)
+  })
+
+  it('unit: a fee over the relay minimum is left alone, however far under the dust amount', () => {
+    const b = build(30001, { requestedFee: 30001 })
+    floorEstimatedFee.call({}, b)
+    assert.strictEqual(b.estimatedFee, 30001)
+    assert.strictEqual(b.relayFloorRaise, undefined)
   })
 
   for (const value of [100000, 999999]) {
-    it(`DOGE payment of ${value} pays the floor plus the surcharge`, async () => {
-      const { fee, dust } = await buildFee(DOGE, value)
-      assert.strictEqual(dust, 100000)
-      assert.strictEqual(fee, dust + SURCHARGE)
+    it(`DOGE payment of ${value} pays its size plus the surcharge`, async () => {
+      assert.strictEqual((await buildFee(DOGE, value)).fee, (await buildFee(DOGE, 1000000)).fee + SURCHARGE)
     })
   }
 
-  it('DOGE payment of 1000000 (no surcharge) pays the floor', async () => {
-    const { fee, dust } = await buildFee(DOGE, 1000000)
-    assert.strictEqual(fee, dust)
+  it('DOGE payment of 1000000 (no surcharge) pays its size', async () => {
+    const { fee, size } = await buildFee(DOGE, 1000000)
+    assert.ok(fee > size && fee < 2.5 * size, `fee ${fee} for ${size} unsigned bytes`)
   })
 
-  it('a non-DOGE network is unchanged', async () => {
-    const { fee, dust } = await buildFee(BTC, 100000)
-    assert.ok(fee >= dust && fee < SURCHARGE, `fee ${fee}`)
+  it('a non-DOGE network pays no surcharge', async () => {
+    const { fee, size } = await buildFee(BTC, 100000)
+    assert.ok(fee > size && fee < 2.5 * size, `fee ${fee} for ${size} unsigned bytes`)
   })
 })
 
-describe('soft-dust fee parity across one-phase and P2SH reveal builds', () => {
+describe('soft-dust surcharge across one-phase and P2SH reveal builds', () => {
   for (const paymentValue of [100000, 999999, 1000000]) {
-    it(`keeps the same fee and returns reveal surplus for payment ${paymentValue}`, async () => {
+    it(`adds the same surcharge once and returns reveal surplus for payment ${paymentValue}`, async () => {
+      const surcharge = paymentValue < SURCHARGE ? SURCHARGE : 0
       const onePhase = await buildFee(DOGE, paymentValue)
       const reveal = await buildP2shRevealFee(paymentValue)
-      const expectedFee = onePhase.dust + (paymentValue < SURCHARGE ? SURCHARGE : 0)
-      const expectedSweep = reveal.spent - paymentValue - expectedFee
+      assert.strictEqual(onePhase.fee, (await buildFee(DOGE, 1000000)).fee + surcharge)
+      assert.strictEqual(reveal.fee, (await buildP2shRevealFee(1000000)).fee + surcharge)
 
-      assert.deepStrictEqual({
-        onePhaseFee: onePhase.fee,
-        revealFee: reveal.fee,
-        feesMatch: reveal.fee === onePhase.fee,
-        sweepReturned: reveal.revealTx.outs.some(output => Number(output.value) === expectedSweep)
-      }, {
-        onePhaseFee: expectedFee,
-        revealFee: expectedFee,
-        feesMatch: true,
-        sweepReturned: expectedSweep >= reveal.outputFloor
-      })
+      const sweep = reveal.revealTx.outs.slice(2).reduce((sum, output) => sum + Number(output.value), 0)
+      assert.ok(sweep >= reveal.outputFloor, `the surplus ${sweep} returns to the caller`)
+      assert.strictEqual(reveal.spent, paymentValue + sweep + reveal.fee)
     })
   }
 })
@@ -146,7 +147,6 @@ describe('single-chunk P2SH reveal with a custom output', () => {
       const reveal = await buildP2shRevealFee(paymentValue, ONE_CHUNK)
       assert.strictEqual(reveal.revealTx.ins.length, 1, 'single leg')
       const surcharge = paymentValue < SURCHARGE ? SURCHARGE : 0
-      // The base fee is the larger of the rate fee and dust; allow rate-fee room above dust.
       const maxFee = dust + surcharge + 50000
       const burned = reveal.fee // swept surplus is an output, so the fee is exactly what the miner keeps
       assert.ok(burned <= maxFee, `burned ${burned} over ${maxFee} (fee ${reveal.fee})`)

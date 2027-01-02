@@ -28,8 +28,10 @@ const { OperationalError, ParamTypeError, ParamRangeError } = require('../build/
 const { logger, SATOSHI_UNIT, RESERVATION_TTL_MS, Encoding } = require('./constants.js')
 const { ensureEccLib } = require('./script_amount_helpers.js')
 const { assertAddressOnNetwork } = require('./request_resolution.js')
-const { capCallerFeeRate, clampLimitLabel, feeForVsize, resolveSuggestedFeePerByte } = require('./fee_policy.js')
+const { capCallerFeeRate, refuseCapUnderMinimum, clampLimitLabel, feeForVsize, resolveSuggestedFeePerByte, unnamedFeePerBytes, isTestNetworkKey } = require('./fee_policy.js')
+const { readSuggestionContext, nodeMinimumFeePerKb } = require('./suggested_fee.js')
 const { currentReservationScope } = require('../server/request_resources')
+const { minimumRelayFee } = require('./build_transaction/relay_fee_floor.js')
 
 // Encoders that already logged a suggested-ceiling clamp on the cancel path, so a
 // quiet test chain logs it once per process rather than once per cancel.
@@ -146,6 +148,8 @@ function* cancelFeeRate(feeRatePerKb){
     }
     let feePerBytes
     let nodeFeePerBytes = null
+    let context = null
+    const readsMempool = !isTestNetworkKey(this.networkKey)
     if (feeRatePerKb){
         feePerBytes = feeRatePerKb / 1000 / SATOSHI_UNIT
         try {
@@ -153,25 +157,30 @@ function* cancelFeeRate(feeRatePerKb){
         } catch (err) {
             logger.warn(util.format('Envelope-cancel fee cap anchored on relayfee: node fee estimate unavailable:', err.message))
         }
+        if (readsMempool) context = yield readSuggestionContext(this.connector, this.networkKey, 'high')
     } else {
         nodeFeePerBytes = (yield this.connector.getFeePerKilobyte(1)) / 1000
+        if (readsMempool) context = yield readSuggestionContext(this.connector, this.networkKey, 'high')
         const resolved = resolveSuggestedFeePerByte({ networkKey: this.networkKey,
-            satoshiUnit: SATOSHI_UNIT, nodeFeePerBytes, relayFeePerKb })
+            satoshiUnit: SATOSHI_UNIT, nodeFeePerBytes, relayFeePerKb, context })
         feePerBytes = resolved.feePerBytes
         if (resolved.clamped && !cancelClampWarned.has(this)){
             cancelClampWarned.add(this)
             logger.warn(`Suggested fee rate ${Math.round(nodeFeePerBytes * SATOSHI_UNIT)} per vByte exceeds the ` +
-                `test-chain ceiling; using ${Math.round(resolved.cap * SATOSHI_UNIT)} per vByte for the envelope cancel. ` +
+                `suggested-fee ceiling; using ${Math.round(resolved.cap * SATOSHI_UNIT)} per vByte for the envelope cancel. ` +
                 `Set SUGGESTED_FEE_MAX_PER_VBYTE to change or 0 to disable.`)
         }
     }
-    const capped = capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb,
+    const minFeePerKb = nodeMinimumFeePerKb(this.networkKey, relayFeePerKb, context)
+    if (!feeRatePerKb) feePerBytes = unnamedFeePerBytes({ feePerBytes, minFeePerKb })
+    const capped = capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb, minFeePerKb,
         maxFeePerBytes: this.maxFeePerBytes, maxFeeRateMultiplier: this.maxFeeRateMultiplier })
+    refuseCapUnderMinimum({ capped, wantedFeePerBytes: feePerBytes, relayFeePerKb, minFeePerKb })
     if (capped.clamped){
         const limit = clampLimitLabel(capped)
         logger.warn(`Envelope-cancel fee rate ${feePerBytes * 1000 * SATOSHI_UNIT} sat/kB exceeds ${limit}, clamping to ${capped.feePerBytes * 1000 * SATOSHI_UNIT} sat/kB`)
     }
-    return { feePerBytes: capped.feePerBytes, relayFeePerKb }
+    return { feePerBytes: capped.feePerBytes, relayFeePerKb: minFeePerKb }
 }
 
 // The cancel's fee at the chain's stripped-size floor, and the sweep that remains.
@@ -188,19 +197,13 @@ function sizeCancelSweep(destination, value, feePerBytes, relayFeePerKb, callerF
         strippedBytes = cancelStrippedFloor
     }
     const cancelVsize = strippedBytes + Math.ceil((2 + 1 + 1 + 65) / 4) + 2
-    let cancelFee = feeForVsize(cancelVsize, feePerBytes, SATOSHI_UNIT)
-    const relayFeeBaseUnitsPerKb = Math.round(relayFeePerKb * SATOSHI_UNIT)
-    const minimumRelayFee = Math.ceil(cancelVsize * relayFeeBaseUnitsPerKb / 1000)
-    if (callerFeePerKb != null){
-        if (cancelFee < minimumRelayFee){
-            throw new ParamRangeError(`feePerKb ${callerFeePerKb} base units/kB produces fee ${cancelFee}, below the node relay minimum ${minimumRelayFee} base units for a ~${cancelVsize}-byte transaction`)
+    const cancelFee = feeForVsize(cancelVsize, feePerBytes, SATOSHI_UNIT)
+    const minimumFee = minimumRelayFee(cancelVsize, relayFeePerKb)
+    if (cancelFee < minimumFee){
+        if (callerFeePerKb != null){
+            throw new ParamRangeError(`feePerKb ${callerFeePerKb} base units/kB produces fee ${cancelFee}, below the node relay minimum ${minimumFee} base units for a ~${cancelVsize}-byte transaction`)
         }
-    }
-    if (cancelFee < this.dustAmount){
-        cancelFee = this.dustAmount
-    }
-    if (callerFeePerKb == null && cancelFee < minimumRelayFee){
-        throw new Error(`fee ${cancelFee} from the node fee estimate (after the fee-rate cap) is below the node relay minimum ${minimumRelayFee} base units for a ~${cancelVsize}-byte transaction`)
+        throw new Error(`fee ${cancelFee} from the node fee estimate (after the fee-rate cap) is below the node relay minimum ${minimumFee} base units for a ~${cancelVsize}-byte transaction`)
     }
 
     const sweepValue = value - cancelFee - (padNeeded ? this.outputFloor : 0)

@@ -156,15 +156,12 @@ function registerBuildCases () {
     assert.strictEqual(reveal.envelope.commitValue, commit.envelope.commitValue)
   })
 
-  it('reports a real commit dust-floor raise without repeating it on the reveal', async function () {
+  it('charges a commit fee under the dust amount exactly as asked and reports no raise', async function () {
     const pair = await buildPair('p2pkh', null, null, { fee: 300 })
-    const commitWarning = (pair.commit.warnings || [])
-      .find(item => item.code === 'FEE_RAISED_TO_DUST_FLOOR')
-    assert.ok(commitWarning, 'the requested commit fee was raised to the floor')
-    assert.match(commitWarning.message, /from 300 to 546 base units/)
-    const revealFeeWarnings = (pair.reveal.warnings || [])
-      .filter(item => item.code.startsWith('FEE_RAISED_'))
-    assert.deepStrictEqual(revealFeeWarnings, [])
+    assert.strictEqual(pair.commit.fee, 300)
+    for (const step of [pair.commit, pair.reveal]) {
+      assert.deepStrictEqual((step.warnings || []).filter(item => item.code.startsWith('FEE_RAISED_')), [])
+    }
     assert.strictEqual(pair.reveal.fee, paidRevealFee(pair.commitTx, pair.revealTx))
   })
 }

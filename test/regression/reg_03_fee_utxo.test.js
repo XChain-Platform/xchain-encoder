@@ -220,13 +220,12 @@ describe('REG-03: Fee & UTXO Selection', function () {
 
       assert.ok(result.psbt, 'should produce a PSBT without calling getFeePerKilobyte')
     })
-    it('fee is floored to network dustAmount', async function () {
+    it('fee pays for size and is not floored to network dustAmount', async function () {
       const encoder = makeEncoder(NETWORK)
       const address = getTestAddress(NETWORK)
       const utxo = makeUtxo(NETWORK, TXID_A, 0, 100000000)
       const action = actions.makeSend()
 
-      // The node-derived fee is below dust and is floored after sizing.
       const result = await encoder.createTransaction(
         [utxo], address, null,
         action.data, null, null, false, null, address,
@@ -235,8 +234,7 @@ describe('REG-03: Fee & UTXO Selection', function () {
       const outputs = result.psbt.txOutputs
       const totalOutput = outputs.reduce((sum, o) => sum + Number(o.value), 0)
       const impliedFee = 100000000 - totalOutput
-      assert.ok(impliedFee >= encoder.dustAmount,
-        `fee ${impliedFee} should be >= dust ${encoder.dustAmount}`)
+      assert.ok(impliedFee >= 150 && impliedFee < 300, `fee ${impliedFee} should be 1 sat/vB`)
     })
   })
 })

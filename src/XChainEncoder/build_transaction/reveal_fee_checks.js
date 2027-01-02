@@ -19,11 +19,12 @@
  ********************************************************************/
 
 const TxSizeEstimator = require('../../build/tx_size_estimator')
-const { logger, SATOSHI_UNIT, Encoding } = require('../constants.js')
+const { logger, Encoding } = require('../constants.js')
 const { jsonSafeSat, compactSizeLen } = require('../script_amount_helpers.js')
-const { feeForVsize } = require('../fee_policy.js')
+const { isTestNetworkKey } = require('../fee_policy.js')
 const { OperationalError, ParamTypeError } = require('../../build/errors.js')
 const { unsignedInputSettlesReveal } = require('./reveal_funding_tx.js')
+const { minimumRelayFee, revealRateFee } = require('./relay_fee_floor.js')
 
 // Whole-reveal size with and without the surplus sweep output, counting the caller's outputs.
 function estimateRevealSizes(preparedData, customOutputs){
@@ -47,16 +48,19 @@ const INPUT_MARGIN_BYTES = 8
 function minimumRevealRelayFee(build, revealSize, pubkeyLength = build.preparedData["pubkeyLength"]){
     const { preparedData, relayFeePerKb, softDustSurcharge } = build
     const margin = pubkeyLength === 65 ? INPUT_MARGIN_BYTES * preparedData["dataBufferArray"].length : 0
-    const relayFeeBaseUnitsPerKb = Math.round(relayFeePerKb * SATOSHI_UNIT)
-    return Math.ceil((revealSize - margin) * relayFeeBaseUnitsPerKb / 1000) + (softDustSurcharge || 0)
+    return minimumRelayFee(revealSize - margin, relayFeePerKb) + (softDustSurcharge || 0)
 }
 
-// Lower an uncompressed key's fee just enough to leave a sweep while it still relays: its
-// legs may be priced for a compressed key, and signers refuse a reveal with no value output.
+// Lower the fee just enough to leave a sweep while it still relays, where the legs may be
+// funded for less: an uncompressed key's are priced for a compressed one, and on a mainnet
+// the rate can rise past the one that funded the commit. Signers refuse a reveal with no
+// value output. A risen rate never lowers the fee under an explicit one.
 function feeLeavingSweep(build, revealSize, feeKept){
-    const { preparedData, phaseLegInputSatoshis, outputSatoshis } = build
-    if (preparedData["pubkeyLength"] !== 65 || outputSatoshis > 0n) return feeKept
+    const { preparedData, phaseLegInputSatoshis, outputSatoshis, requestedFee } = build
+    const fundedForLess = preparedData["pubkeyLength"] === 65 || !isTestNetworkKey(this.networkKey)
+    if (!fundedForLess || outputSatoshis > 0n) return feeKept
     const most = phaseLegInputSatoshis - BigInt(this.outputFloor)
+    if (preparedData["pubkeyLength"] !== 65 && requestedFee != null && most < BigInt(requestedFee)) return feeKept
     if (BigInt(feeKept) <= most || most < BigInt(minimumRevealRelayFee(build, revealSize))) return feeKept
     return Number(most)
 }
@@ -72,12 +76,13 @@ function assertRevealRelayFee(build, revealSize){
     const { phaseLegInputSatoshis } = build
     const actualFee = revealFeePaid(build)
     const outputs = phaseLegInputSatoshis - actualFee
-    const minimumRelayFee = minimumRevealRelayFee(build, revealSize)
-    if (actualFee < 0n || actualFee < BigInt(minimumRelayFee)) {
+    const minimumFee = minimumRevealRelayFee(build, revealSize)
+    if (actualFee < 0n || actualFee < BigInt(minimumFee)) {
         throw new OperationalError('REVEAL_LEGS_INSUFFICIENT',
             `reveal legs total ${phaseLegInputSatoshis} base units but outputs total ${outputs}, leaving fee ${actualFee}; ` +
-            `the node relay minimum is ${minimumRelayFee} for a ~${revealSize}-byte reveal`,
-            { legs: jsonSafeSat(phaseLegInputSatoshis), outputs: jsonSafeSat(outputs), actualFee: jsonSafeSat(actualFee), minimumRelayFee })
+            `the node relay minimum is ${minimumFee} for a ~${revealSize}-byte reveal` +
+            '; if the commit is not sent yet, build it again at a current rate; if it is, build this reveal again once the minimum falls',
+            { legs: jsonSafeSat(phaseLegInputSatoshis), outputs: jsonSafeSat(outputs), actualFee: jsonSafeSat(actualFee), minimumRelayFee: minimumFee })
     }
     return actualFee
 }
@@ -89,19 +94,19 @@ function* refuseOpenKeyForm(build, revealSize){
     if (!preparedData["keyFormOpen"] || preparedData["encoding"] !== Encoding.P2SH) return
     const chunks = preparedData["dataBufferArray"]
     const longerKeyBytes = this.estimateP2shRevealTx(chunks, 0, 65) - this.estimateP2shRevealTx(chunks, 0, 33)
-    const minimumRelayFee = minimumRevealRelayFee(build, revealSize + longerKeyBytes, 65)
+    const minimumFee = minimumRevealRelayFee(build, revealSize + longerKeyBytes, 65)
     const actualFee = revealFeePaid(build)
-    if (actualFee >= BigInt(minimumRelayFee) || (yield* unsignedInputSettlesReveal.call(this, build))) return
+    if (actualFee >= BigInt(minimumFee) || (yield* unsignedInputSettlesReveal.call(this, build))) return
     throw new ParamTypeError(`the commit inputs do not show the public key of the caller address ${pubkey}, so its length is unknown: ` +
-        `the reveal would pay ${actualFee}, under the node relay minimum of ${minimumRelayFee} if that key is uncompressed; ` +
+        `the reveal would pay ${actualFee}, under the node relay minimum of ${minimumFee} if that key is uncompressed; ` +
         'send the public key hex as pubkey instead of the address')
 }
 
-// The fee a reveal of `size` asks for at this call's rate, floored at the dust amount as
-// the funding side floors it, or the caller's explicit fee, plus the soft-dust surcharge.
+// The fee a reveal of `size` asks for at this call's rate, or the caller's explicit fee when
+// larger, plus the soft-dust surcharge.
 function wantedRevealFee(build, size){
-    const { feePerBytes, requestedFee, softDustSurcharge } = build
-    let base = Math.max(feeForVsize(size, feePerBytes, SATOSHI_UNIT), this.dustAmount)
+    const { feePerBytes, relayFeePerKb, requestedFee, softDustSurcharge } = build
+    let base = revealRateFee(size, feePerBytes, relayFeePerKb)
     if (requestedFee != null && requestedFee > base) base = requestedFee
     return base + (softDustSurcharge || 0)
 }

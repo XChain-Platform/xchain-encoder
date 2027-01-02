@@ -63,16 +63,16 @@ describe('create_tx fee reporting', function () {
 })
 
 describe('create_tx fee reporting', function () {
-  it('names both amounts in the dust floor warning and both prefund amounts', function () {
+  it('names both amounts in the relay minimum warning and both prefund amounts', function () {
     const result = resultWithOutputs(700)
     attachFeeReport({
       inputSatoshis: 1000n, requestedFee: 100,
-      dustFloorRaise: { from: 100, to: 300 },
+      relayFloorRaise: { from: 100, to: 300 },
       revealPrefundRaise: { wanted: 500, applied: 400 }
     }, result)
-    const dust = result.warnings.find(item => item.code === 'FEE_RAISED_TO_DUST_FLOOR')
+    const relay = result.warnings.find(item => item.code === 'FEE_RAISED_TO_RELAY_MINIMUM')
     const prefund = result.warnings.find(item => item.code === 'REVEAL_PREFUND_RAISED')
-    assert.match(dust.message, /^Fee raised from 100 to 300 base units/)
+    assert.match(relay.message, /^Fee raised from 100 to 300 base units, the least a node relays/)
     assert.match(prefund.message, /^Reveal prefund raised by 400 of 500 wanted base units/)
     assert.match(prefund.message, /the prefund was clamped/)
   })

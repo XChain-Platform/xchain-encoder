@@ -69,9 +69,7 @@ describe('XChainEncoder.createTransaction()', () => {
   describe('P2SH native-fee customOutputs', () => {
     it('phase 1 (funding) over-funds the P2SH output by the fee value plus its byte cost', async () => {
       const encoder = makeEncoder()
-      // Pin both floors: the reveal's change headroom keys on outputFloor, the fee
-      // floor on dustAmount, and the delta below assumes one value for each.
-      encoder.dustAmount = 546
+      // Pin the output floor: the leg pad and the reveal's change headroom both key on it.
       encoder.outputFloor = 546
       const utxo = makeSegwitUtxo(TXID_A, 0, 100000000)
 
@@ -88,7 +86,8 @@ describe('XChainEncoder.createTransaction()', () => {
       // fee for the bytes that output adds to the reveal. Without the second
       // term the reveal lands under the node's min-relay floor.
       //
-      // It grows by one dust LESS than that, and the difference is the point.
+      // It grows by less than that, and the difference is the point: a leg that carries
+      // the fee output is already a relayable output, so it is not padded up to the floor.
       // The baseline reveal emits no value output of its own, so its funding
       // must also carry a dust for the change output that keeps it from burning
       // every satoshi to miners. A reveal already carrying a
@@ -105,14 +104,12 @@ describe('XChainEncoder.createTransaction()', () => {
       )
       const feeFunding = Number(findFundingOutput(withFee.psbt).value)
 
-      // Same conversion the encoder applies: feePerKb -> internal coin/byte.
-      const feePerBytes = 0.00001 / 1000 / 1e8
+      // The rate above is under the relay rate, so the reveal is priced at 1 base unit per byte.
       const feeOutputBytes = TxSizeEstimator.estimateOutputSizeForAddress(TEST_ADDRESS, LTC_REGTEST)
-      const revealByteFee = Math.ceil(feeOutputBytes * feePerBytes * 1e8)
-
-      assert.strictEqual(feeFunding - baseFunding, FEE_VALUE + revealByteFee - encoder.outputFloor,
-        'funding output must grow by the fee value plus the fee output byte cost, ' +
-        'less the change headroom (one output floor) only the outputless baseline needs')
+      const legFee = feeFunding - FEE_VALUE - feeOutputBytes
+      assert.ok(legFee > 250 && legFee < encoder.outputFloor, `the leg pays ${legFee} for its own bytes`)
+      assert.strictEqual(baseFunding, 2 * encoder.outputFloor,
+        'the outputless baseline holds the leg pad and the change headroom')
     })
   })
 })

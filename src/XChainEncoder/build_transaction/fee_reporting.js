@@ -42,10 +42,10 @@ function attachFeeReport(build, result){
             `${u.unconfirmedInputs} unconfirmed input(s) with a ${u.ancestorSize}-byte ancestor ` +
             `package paying ${u.ancestorFeeSat} base units${u.applied < u.wanted ? '; the uplift was clamped' : ''}`)
     }
-    if (build.dustFloorRaise){
-        const d = build.dustFloorRaise
-        addWarning(result, 'FEE_RAISED_TO_DUST_FLOOR',
-            `Fee raised from ${d.from} to ${d.to} base units to meet the transaction fee floor`)
+    if (build.relayFloorRaise){
+        const r = build.relayFloorRaise
+        addWarning(result, 'FEE_RAISED_TO_RELAY_MINIMUM',
+            `Fee raised from ${r.from} to ${r.to} base units, the least a node relays this transaction for`)
     }
     if (build.revealPrefundRaise){
         const r = build.revealPrefundRaise

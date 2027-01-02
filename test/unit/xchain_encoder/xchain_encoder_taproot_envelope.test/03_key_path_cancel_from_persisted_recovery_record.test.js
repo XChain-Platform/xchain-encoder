@@ -127,7 +127,7 @@ describe('XChainEncoder TAPROOT envelope', function () {
       bitcoinEncoder.outputFloor = bitcoinEncoder.dustAmount * 4
       await assert.rejects(bitcoinEncoder.createEnvelopeCancelTransaction({
         commitTxid: TXID_A, commitVout: 0,
-        commitValue: bitcoinEncoder.dustAmount + bitcoinEncoder.outputFloor - 1,
+        commitValue: 102 + bitcoinEncoder.outputFloor - 1, // the sweep's own fee is 102
         internalPubkey: PUBKEY_HEX, tapleafHash: 'c'.repeat(64),
         destination: callerAddress(bitcoinEncoder.network)
       }), (err) => err.xchainCode === 'ENVELOPE_CANCEL_BELOW_DUST')

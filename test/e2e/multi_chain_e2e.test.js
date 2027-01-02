@@ -198,8 +198,8 @@ describe('E2E-6: Multi-Chain Validation', () => {
 })
 
 describe('E2E-6: Multi-Chain Validation', () => {
-  describe('Fee floor uses chain-specific dust', () => {
-    it('Litecoin fee floor is 5460, not 546', async () => {
+  describe('Fee ignores the chain-specific dust threshold', () => {
+    it('a Litecoin fee follows the rate, not the 5460 dust threshold', async () => {
       const encoder = makeEncoder('litecoin-regtest')
       const address = getTestAddress('litecoin-regtest')
       const utxo = stdUtxo('litecoin-regtest')
@@ -213,7 +213,7 @@ describe('E2E-6: Multi-Chain Validation', () => {
 
       const changeOutput = result.psbt.txOutputs.find(o => Number(o.value) > 0)
       const impliedFee = 100000000 - Number(changeOutput.value)
-      assert.ok(impliedFee >= 5460, `Litecoin fee ${impliedFee} should be >= 5460`)
+      assert.ok(impliedFee >= 150 && impliedFee < 300, `Litecoin fee ${impliedFee} should be 1 litoshi/vB`)
     })
   })
 })

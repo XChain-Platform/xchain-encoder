@@ -21,6 +21,8 @@
 
 const bitcoin = require('bitcoinjs-lib')
 const XChainEncoder  = require('../XChainEncoder');
+const { readSuggestionContext, nodeMinimumFeePerKb, noEstimateSuggestion } = require('../XChainEncoder/suggested_fee')
+const { quotedFeePerVbyte } = require('../XChainEncoder/fee_policy')
 const validator = require('../common/validator')
 const { HEX_64_RE } = require('../common/validator/constants')
 const { upstreamErrorMessage, nodeReasonCode, logErrorOnce, isTransportError } = require('../common/error_sanitize')
@@ -60,14 +62,28 @@ return {
 }
 }
 
-// Fee quoting needs the network name for the test-chain ceiling.
+// The node's rate for one tier in coin per kB, or the chain's default rate when a
+// mainnet node answers that it has no estimate. Every other failure still throws.
+async function tierFeerate(encoder, NETWORK, tier, targetBlocks) {
+    try {
+        return await encoder.connector.getFeePerKilobyte(targetBlocks)
+    } catch (err) {
+        const fallback = noEstimateSuggestion(NETWORK, tier)
+        if (fallback === null || !(err && err.noFeeEstimate === true)) throw err
+        logErrorOnce(logger, 'No fee estimate from the node, quoting the default rate:', err)
+        return fallback / 100000
+    }
+}
+
+// Fee quoting needs the network name for the per-chain ceilings.
 function buildFeeMethods({ encoder, NETWORK }) {
 return {
     // Suggested fee tiers (base-unit per vByte: sat/koinu/litoshi) from the node's
     // estimatesmartfee at decreasing confirmation targets: low=slow/cheap (6
     // blocks) … high=next block (1). getFeePerKilobyte returns coin/kB; *1e5
     // converts to base-unit/byte (1e8 base-units per coin ÷ 1000 bytes per kB).
-    // Floored at 1 so a tier is never 0. Read-only; no params.
+    // Floored at 1 so a tier is never 0, and bounded by the same ceiling a build
+    // that names no rate uses. Read-only; no params.
     async estimate_fee() {
         const targets = { low: 6, medium: 3, high: 1 };
         const out = {};
@@ -75,7 +91,7 @@ return {
         try {
             const tierNames = Object.keys(targets)
             const firstTier = tierNames[0]
-            const firstFeerate = await encoder.connector.getFeePerKilobyte(targets[firstTier])
+            const firstFeerate = await tierFeerate(encoder, NETWORK, firstTier, targets[firstTier])
             let info
             try {
                 info = await encoder.connector.getNetworkInfo()
@@ -91,13 +107,14 @@ return {
             if (!Number.isFinite(relayFeePerKb) || relayFeePerKb <= 0) {
                 throw new Error('Node did not report a positive relayfee; fee quote safety cannot be verified')
             }
-            const relayFloor = Math.ceil(Math.round(relayFeePerKb * 100000000) / 1000)
+            const context = await readSuggestionContext(encoder.connector, NETWORK)
+            const minFeePerKb = nodeMinimumFeePerKb(NETWORK, relayFeePerKb, context)
             for (const tier of tierNames) {
                 const feerate = tier === firstTier ? firstFeerate
-                    : await encoder.connector.getFeePerKilobyte(targets[tier]); // coin/kB
+                    : await tierFeerate(encoder, NETWORK, tier, targets[tier]); // coin/kB
                 const resolved = XChainEncoder.resolveSuggestedFeePerByte({ networkKey: NETWORK,
-                    satoshiUnit: 100000000, nodeFeePerBytes: Number(feerate) / 1000, relayFeePerKb })
-                const perVbyte = Math.max(1, relayFloor, Math.round(resolved.feePerBytes * 100000000))
+                    satoshiUnit: 100000000, nodeFeePerBytes: Number(feerate) / 1000, relayFeePerKb, tier, context })
+                const perVbyte = quotedFeePerVbyte({ feePerBytes: resolved.feePerBytes, minFeePerKb })
                 out[tier] = Math.max(perVbyte, ...Object.values(out));
             }
         } catch (err) {

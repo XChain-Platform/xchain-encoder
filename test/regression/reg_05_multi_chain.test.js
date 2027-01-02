@@ -152,7 +152,7 @@ describe('REG-05: Multi-Chain Network Configs', function () {
       assert.strictEqual(encoder.dustAmount, 5460)
     })
 
-    it('fee is floored to 5460 not 546', async function () {
+    it('fee pays for size and is not floored to 5460', async function () {
       const encoder = makeEncoder('litecoin-regtest')
       const address = getTestAddress('litecoin-regtest')
       const utxo = makeUtxo('litecoin-regtest', TXID_A, 0, 100000000)
@@ -166,8 +166,7 @@ describe('REG-05: Multi-Chain Network Configs', function () {
 
       const totalOutput = result.psbt.txOutputs.reduce((s, o) => s + Number(o.value), 0)
       const impliedFee = 100000000 - totalOutput
-      assert.ok(impliedFee >= 5460,
-        `Litecoin fee ${impliedFee} should be >= 5460`)
+      assert.ok(impliedFee >= 150 && impliedFee < 300, `Litecoin fee ${impliedFee} should be 1 litoshi/vB`)
     })
   })
 })

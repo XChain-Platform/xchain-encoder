@@ -50,6 +50,7 @@ const { bindObfuscationKey } = require('./XChainEncoder/build_transaction/first_
 const { prepareDataChunks, priceRevealCustomOutputs, initEmissionState, emitDataOutputs, emitCustomOutputs } = require('./XChainEncoder/build_transaction/data_outputs.js')
 const { initSelection, selectFundingInputs } = require('./XChainEncoder/build_transaction/input_selection.js')
 const { refuseExcessiveFee, refuseInsufficientRelayFee, upliftForAncestors, floorEstimatedFee, prefundRevealPackage, computeChange } = require('./XChainEncoder/build_transaction/fee_settlement.js')
+const { holdRevealRoom } = require('./XChainEncoder/build_transaction/envelope_two_step.js')
 const { refuseExcessiveActualFee } = require('./XChainEncoder/build_transaction/actual_fee_guard.js')
 const { emitChangeAndPad, sweepP2shReveal, buildEnvelopeReveal } = require('./XChainEncoder/build_transaction/reveal_outputs.js')
 const { refuseUnderStrippedFloor } = require('./XChainEncoder/build_transaction/stripped_floor.js')
@@ -178,8 +179,8 @@ class XChainEncoder {
       coins.verifyConsensusPin(this.consensusNetwork)
       this.connector = new BlockchainConnector(nodeUrl, nodePort, nodeUser, nodePassword, this.consensusNetwork,
           CryptoNetworks.getChainGenesisHash(network))
-      // Two floors: dustAmount is the pinned consensus threshold (fee floor, fee-drain
-      // caps, burn guard); outputFloor bounds every output this encoder authors and is
+      // Two floors: dustAmount is the pinned consensus threshold (fee-drain caps, burn
+      // guard), never a minimum fee; outputFloor bounds every output this encoder authors and is
       // the same threshold raised to the coin relay floor and again to an operator DUST_AMOUNT.
       this.dustAmount = this.network["dustThreshold"]
       const operatorDust = Number(dustAmount)
@@ -296,6 +297,7 @@ function* buildSteps(build){
     yield* upliftForAncestors.call(this, build)
     floorEstimatedFee.call(this, build)
     prefundRevealPackage.call(this, build)
+    holdRevealRoom.call(this, build)
     computeChange.call(this, build)
     emitChangeAndPad.call(this, build)
     refuseUnderStrippedFloor.call(this, build)

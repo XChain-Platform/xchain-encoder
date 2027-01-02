@@ -212,8 +212,8 @@ describe('Category F: Multi-Chain Network Configs', () => {
 
 describe('Category F: Multi-Chain Network Configs', () => {
 
-  describe('Fee floor uses chain-specific dust threshold', () => {
-    it('Litecoin fee floor is 5460, not 546', async () => {
+  describe('Fee ignores the chain-specific dust threshold', () => {
+    it('a Litecoin fee follows the rate, not the 5460 dust threshold', async () => {
       const encoder = makeEncoder('litecoin-regtest')
       const address = getTestAddress('litecoin-regtest')
       const utxo = makeUtxo('litecoin-regtest', TXID_A, 0, 100000000)
@@ -222,13 +222,12 @@ describe('Category F: Multi-Chain Network Configs', () => {
       const result = await encoder.createTransaction(
         [utxo], address, null,
         action.data, null, null, false, null, address,
-        null, null, null, true, 1000 // low fee rate, then floored to the chain minimum
+        null, null, null, true, 1000 // the relay minimum
       )
 
       const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
       const impliedFee = 100000000n - changeOutput.value
-      assert.ok(impliedFee >= 5460n,
-        `Litecoin fee ${impliedFee} should be >= 5460 dust threshold`)
+      assert.ok(impliedFee >= 150n && impliedFee < 300n, `Litecoin fee ${impliedFee} should be 1 litoshi/vB`)
     })
   })
 })

@@ -24,7 +24,7 @@ const LTC_ADDR = factory.getTestAddress(LTC)
 
 function buildExact (encoder, utxos, address = DOGE_ADDR, attachPrevTx = false) {
   return encoder.createTransaction(
-    utxos, address, null, actions.makeSend().data, null, 10000, false, null, address,
+    utxos, address, null, actions.makeSend().data, null, 100000, false, null, address,
     null, null, null, true, 0.00001, null, null, attachPrevTx, null, { exactInputs: true }
   )
 }

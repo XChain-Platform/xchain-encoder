@@ -25,6 +25,9 @@ const PUB_HEX = PUB.toString('hex')
 // A 72-byte DER signature plus sighash byte, the longest a low-S signature gets.
 const SIG72 = Buffer.concat([Buffer.from([0x30, 0x45]), Buffer.alloc(69, 0x11), Buffer.from([0x01])])
 
+// A Schnorr signature with the default sighash.
+const SCHNORR = Buffer.alloc(64, 0x33)
+
 // Node rates per coin in coin/kB: relayfee, and the estimate the node quotes.
 const NETS = {
   btc: { key: 'bitcoin-regtest', relay: 0.00001, est: 0.0001 },
@@ -79,14 +82,16 @@ function create (encoder, a) {
     a.fee == null ? null : a.fee, false, a.encoding == null ? null : a.encoding, a.change == null ? null : a.change,
     a.p2shHash || null, a.p2shHex || null, a.compressedPubKey || null,
     a.unconfirmed === undefined ? true : a.unconfirmed, a.feePerKb == null ? null : a.feePerKb,
-    a.dust == null ? null : a.dust, a.feeQuote || null, false, false, null)
+    a.dust == null ? null : a.dust, a.feeQuote || null, false, false, a.options || null)
 }
 
 // The unsigned transaction with every input carrying a worst-case signature.
 function finalizedTx (psbt) {
   const tx = bitcoin.Transaction.fromBuffer(psbt.data.globalMap.unsignedTx.toBuffer())
   psbt.data.inputs.forEach((input, i) => {
-    if (input.witnessScript) tx.ins[i].witness = [SIG72, PUB, input.witnessScript]
+    if (input.tapLeafScript) tx.ins[i].witness = [SCHNORR, input.tapLeafScript[0].script, input.tapLeafScript[0].controlBlock]
+    else if (input.tapInternalKey) tx.ins[i].witness = [SCHNORR]
+    else if (input.witnessScript) tx.ins[i].witness = [SIG72, PUB, input.witnessScript]
     else if (input.redeemScript) tx.ins[i].script = bitcoin.script.compile([SIG72, PUB, input.redeemScript])
     else if (input.witnessUtxo) tx.ins[i].witness = [SIG72, PUB]
     else tx.ins[i].script = bitcoin.script.compile([SIG72, PUB])

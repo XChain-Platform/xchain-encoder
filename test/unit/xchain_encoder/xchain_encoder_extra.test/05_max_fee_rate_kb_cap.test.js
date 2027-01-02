@@ -87,9 +87,9 @@ function makeEncoder (network) {
 
 describe('XChainEncoder.createTransaction() - maxFeeRateKb cap', () => {
   it('caps the fee rate when connector returns a rate above maxFeeRateKb', async () => {
-    // Create encoder with maxFeeRateKb = 1 (sat/kB, very low cap)
+    // Create encoder with maxFeeRateKb = 2000 (sat/kB, twice the node relay rate)
     const encoder = new XChainEncoder(
-      'dogecoin-regtest', '127.0.0.1', '8333', 'rpc', 'rpc', '', '', 1
+      'dogecoin-regtest', '127.0.0.1', '8333', 'rpc', 'rpc', '', '', 2000
     )
     encoder.connector = {
       // Return an excessively high fee rate
@@ -112,9 +112,16 @@ describe('XChainEncoder.createTransaction() - maxFeeRateKb cap', () => {
     // The fee must be capped; without cap this would consume most of the 1 BTC input
     const changeOutput = result.psbt.txOutputs.find(o => o.value > 0)
     const impliedFee = 100000000 - Number(changeOutput.value)
-    // maxFeeRateKb=1 sat/kB → maxFeePerBytes = 1/1000/100000000 BTC/byte
-    // That's tiny (0.00000000001 BTC/byte); floor kicks in at dustAmount
-    assert.ok(impliedFee < 100000000 * 0.01,
-      `fee ${impliedFee} should be well under 1% of input with cap applied`)
+    assert.strictEqual(impliedFee, 506, 'the 253-byte transaction pays the 2 base units per byte of the cap')
+  })
+
+  it('refuses a cap under the node relay rate instead of building an unrelayable transaction', async () => {
+    const encoder = makeEncoder('dogecoin-regtest')
+    encoder.maxFeePerBytes = 1 / 1000 / 1e8
+    await assert.rejects(encoder.createTransaction(
+      [makeP2pkhUtxo(TXID_A, 0, 100000000)], TEST_ADDRESS, null,
+      'test', null, null, false, null, TEST_ADDRESS,
+      null, null, null, true, null
+    ), /from the node fee estimate is below the node relay minimum 253 base units/)
   })
 })

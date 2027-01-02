@@ -19,7 +19,8 @@
  ********************************************************************/
 
 const config = require('../common/config');
-const { TEST_NETWORK_SUFFIXES, DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE, SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER, DEFAULT_MAX_CPFP_UPLIFT_SAT, BURN_BACKSTOP_MULTIPLIER } = require('./constants.js')
+const { TEST_NETWORK_SUFFIXES, DEFAULT_SUGGESTED_FEE_MAX_PER_VBYTE, SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER, QUIET_SUGGESTED_FEE_BY_NETWORK, DEFAULT_MAX_CPFP_UPLIFT_SAT, BURN_BACKSTOP_MULTIPLIER, SATOSHI_UNIT } = require('./constants.js')
+const { OperationalError } = require('../build/errors')
 
 function isTestNetworkKey(networkKey){
     const key = String(networkKey || '').toLowerCase()
@@ -43,21 +44,48 @@ function suggestedFeeCeilingFloorPerByte(relayfeePerKb){
     return (relayfee / 1000) * SUGGESTED_FEE_CEILING_RELAY_MULTIPLIER
 }
 
-// Resolve the node-selected rate through the same test-chain ceiling and relay
-// floor used by transaction builds. The raw node rate remains with the caller
-// so fee-drain limits can still anchor to what the node actually reported.
-function resolveSuggestedFeePerByte({ networkKey, satoshiUnit, nodeFeePerBytes, relayFeePerKb }){
+// The quiet-mainnet ceiling for one tier in coin per byte, or null where none
+// applies, as for the high tier. SUGGESTED_FEE_MAX_PER_VBYTE, 0 included, replaces it.
+// Never under the coin's recommended rate, so a base read low cannot drag a tier to the
+// relay floor.
+function quietFeeCeilingPerByte({ networkKey, tier, context, relayFeePerKb }){
+    const rule = QUIET_SUGGESTED_FEE_BY_NETWORK[String(networkKey || '').toLowerCase()]
+    const base = context && context.quietBaseFeePerKb
+    if (!rule || !rule.multiplier[tier] || !(base > 0) || Number.isFinite(parseFloat(config.SUGGESTED_FEE_MAX_PER_VBYTE))) return null
+    return Math.max(base / 1000, suggestedFeeCeilingFloorPerByte(relayFeePerKb) || 0) * rule.multiplier[tier]
+}
+
+// Resolve the node-selected rate through the same ceiling and relay floor used
+// by transaction builds. The raw node rate remains with the caller so fee-drain
+// limits can still anchor to what the node actually reported. `context` is what
+// readSuggestionContext read; a build that names no rate prices the high tier.
+function resolveSuggestedFeePerByte({ networkKey, satoshiUnit, nodeFeePerBytes, relayFeePerKb, tier = 'high', context = null }){
     let feePerBytes = nodeFeePerBytes
     let cap = suggestedFeeCeilingPerByte(networkKey, satoshiUnit)
+    if (cap == null) cap = quietFeeCeilingPerByte({ networkKey, tier, context, relayFeePerKb })
     if (cap != null && feePerBytes > cap){
         const floor = suggestedFeeCeilingFloorPerByte(relayFeePerKb)
         if (floor != null && floor > cap) cap = floor
     }
     const clamped = cap != null && feePerBytes > cap * (1 + 1e-12)
     if (clamped) feePerBytes = cap
-    const relayFeePerBytes = relayFeePerKb / 1000
+    // A full mempool evicts under its own minimum, so that is the relay floor then.
+    const relayFeePerBytes = Math.max(relayFeePerKb, (context && context.mempoolMinFeePerKb) || 0) / 1000
     if (feePerBytes < relayFeePerBytes) feePerBytes = relayFeePerBytes
     return { feePerBytes, cap, clamped }
+}
+
+// The whole-unit rate (base units per vByte) quoted for a resolved suggestion: at least 1,
+// and never under `minFeePerKb`, the least the node takes now.
+function quotedFeePerVbyte({ feePerBytes, minFeePerKb }){
+    const minimum = Math.ceil(Math.round(minFeePerKb * SATOSHI_UNIT) / 1000)
+    return Math.max(1, minimum, Math.round(feePerBytes * SATOSHI_UNIT))
+}
+
+// The rate (coin per byte) a call that names none pays: the node's answer, and no less
+// than the fast suggestion quoted from it, which rounds to a whole unit of at least 1.
+function unnamedFeePerBytes({ feePerBytes, minFeePerKb }){
+    return Math.max(feePerBytes, quotedFeePerVbyte({ feePerBytes, minFeePerKb }) / SATOSHI_UNIT)
 }
 
 function maxCpfpUpliftSat(){
@@ -106,15 +134,19 @@ function backstopReferenceFeePerBytes({ nodeFeePerBytes, relayFeePerKb }){
 }
 
 // Bound a fee rate (coin per byte) by the tighter of the operator cap and the
-// fixed burn backstop, both anchored on the node rate or relayfee.
+// fixed burn backstop, both anchored on the node rate or relayfee. Both reach at least
+// `minFeePerKb`, the least the node takes now, and no further on its account: an
+// estimate far under it would otherwise cap every rate below what relays.
 // Synchronous on purpose: the envelope cancel's suspension count is pinned.
-function capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb, maxFeePerBytes, maxFeeRateMultiplier }){
+function capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb, minFeePerKb = 0, maxFeePerBytes, maxFeeRateMultiplier }){
     // Anchor on the relay floor when the node has no estimate, so no cap goes missing.
-    const anchorFeePerBytes = backstopReferenceFeePerBytes({ nodeFeePerBytes, relayFeePerKb })
+    const minFeePerBytes = minFeePerKb / 1000
+    let anchorFeePerBytes = backstopReferenceFeePerBytes({ nodeFeePerBytes, relayFeePerKb })
+    if (anchorFeePerBytes != null) anchorFeePerBytes = Math.max(anchorFeePerBytes, minFeePerBytes / BURN_BACKSTOP_MULTIPLIER)
     // The operator cap: the tighter of MAX_FEE_RATE_KB and the relative multiplier.
     let capFeePerBytes = maxFeePerBytes
     if (maxFeeRateMultiplier && anchorFeePerBytes != null){
-        const relativeCap = anchorFeePerBytes * maxFeeRateMultiplier
+        const relativeCap = Math.max(anchorFeePerBytes * maxFeeRateMultiplier, minFeePerBytes)
         capFeePerBytes = (capFeePerBytes != null) ? Math.min(capFeePerBytes, relativeCap) : relativeCap
     }
     // The burn backstop bounds the rate whatever the operator caps say, so a
@@ -133,6 +165,20 @@ function capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb, maxFeeP
     // capFeePerBytes stays the pure operator cap: refuseExcessiveFee and the
     // package uplift read it and apply the backstop on their own.
     return { anchorFeePerBytes, capFeePerBytes, backstopFeePerBytes, limit, clamped, feePerBytes: clamped ? ceiling : feePerBytes }
+}
+
+// Refuse a build whose rate MAX_FEE_RATE_KB cut under what a full mempool takes now. Only
+// that operator limit can, since the other caps yield to the minimum; naming it here keeps
+// the later relay check from blaming a caller whose own rate was high enough.
+function refuseCapUnderMinimum({ capped, wantedFeePerBytes, relayFeePerKb, minFeePerKb }){
+    const minFeePerBytes = minFeePerKb / 1000
+    const met = rate => rate * (1 + 1e-12) >= minFeePerBytes
+    if (!(minFeePerKb > relayFeePerKb) || met(capped.feePerBytes) || !met(wantedFeePerBytes)) return
+    const perKb = rate => Math.ceil(rate * 1000 * SATOSHI_UNIT - 1e-6)
+    throw new OperationalError('NODE_MINIMUM_OVER_FEE_CAP',
+        `the coin node's mempool takes nothing under ${perKb(minFeePerBytes)} base units/kB right now, above this ` +
+        `encoder's MAX_FEE_RATE_KB limit of ${perKb(capped.capFeePerBytes)}; retry once the minimum falls`,
+        { minimumFeePerKb: perKb(minFeePerBytes), maxFeePerKb: perKb(capped.capFeePerBytes) })
 }
 
 // Describe the limit a clamp hit, for the warning the two callers log.
@@ -173,4 +219,4 @@ function softDustSurchargeFor(outputValues, softDustFloor){
     return surcharge
 }
 
-module.exports = { isTestNetworkKey, suggestedFeeCeilingPerByte, suggestedFeeCeilingFloorPerByte, resolveSuggestedFeePerByte, maxCpfpUpliftSat, packageFeeUpliftSatoshis, backstopReferenceFeePerBytes, capCallerFeeRate, clampLimitLabel, feeForVsize, softDustSurchargeFor }
+module.exports = { isTestNetworkKey, suggestedFeeCeilingPerByte, suggestedFeeCeilingFloorPerByte, resolveSuggestedFeePerByte, quotedFeePerVbyte, unnamedFeePerBytes, maxCpfpUpliftSat, packageFeeUpliftSatoshis, backstopReferenceFeePerBytes, capCallerFeeRate, refuseCapUnderMinimum, clampLimitLabel, feeForVsize, softDustSurchargeFor }

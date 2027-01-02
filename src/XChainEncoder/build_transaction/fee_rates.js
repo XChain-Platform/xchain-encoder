@@ -20,7 +20,8 @@
 
 const util = require('node:util');
 const { logger, SATOSHI_UNIT } = require('../constants.js')
-const { resolveSuggestedFeePerByte, capCallerFeeRate, clampLimitLabel } = require('../fee_policy.js')
+const { resolveSuggestedFeePerByte, unnamedFeePerBytes, capCallerFeeRate, refuseCapUnderMinimum, clampLimitLabel, isTestNetworkKey } = require('../fee_policy.js')
+const { readSuggestionContext, nodeMinimumFeePerKb } = require('../suggested_fee.js')
 
 // The relay floor, per-byte rate this build charges, node rate the drain caps
 // anchor to, effective cap, and dust floor, settled in that order.
@@ -82,6 +83,16 @@ function* useCallerFeeRate(build){
         logger.warn(util.format('Relative fee cap skipped: node fee estimate unavailable:', err.message))
     }
     Object.assign(build, { feePerBytes, nodeFeePerBytes })
+    yield* readMempoolContext.call(this, build)
+}
+
+// What the node's mempool says now, and the least rate it takes, which every cap below
+// and every relay check after this step must respect. A test chain reads no mempool.
+function* readMempoolContext(build){
+    const context = isTestNetworkKey(this.networkKey) ? null
+        : yield readSuggestionContext(this.connector, this.networkKey, 'high')
+    build.minFeePerKb = nodeMinimumFeePerKb(this.networkKey, build.relayFeePerKb, context)
+    return context
 }
 
 function* useNodeFeeRate(build){
@@ -89,11 +100,12 @@ function* useNodeFeeRate(build){
     let { feePerBytes, nodeFeePerBytes } = build
     feePerBytes = (yield this.connector.getFeePerKilobyte(1))/1000 //Highest fee. In bitcoin context every kilobyte is 1000 bytes
     nodeFeePerBytes = feePerBytes
-    // Clamp only the rate chosen ON THE CALLER'S BEHALF, and only on a test
-    // chain. nodeFeePerBytes keeps the raw estimate so the fee-drain caps
-    // below still anchor to what the node actually reported.
+    // Clamp only the rate chosen ON THE CALLER'S BEHALF. nodeFeePerBytes keeps
+    // the raw estimate so the fee-drain caps below still anchor to what the node
+    // actually reported.
+    const context = yield* readMempoolContext.call(this, build)
     const resolved = resolveSuggestedFeePerByte({ networkKey: this.networkKey, satoshiUnit: SATOSHI_UNIT,
-        nodeFeePerBytes, relayFeePerKb })
+        nodeFeePerBytes, relayFeePerKb, context })
     // Compare with a relative epsilon. Both sides are coin-per-byte floats
     // derived by dividing by 1000 and by SATOSHI_UNIT, so a ceiling that
     // EQUALS the node rate (the ordinary case on a DOGE test chain, where the
@@ -104,15 +116,16 @@ function* useNodeFeeRate(build){
         if (!this._suggestedFeeClampWarned){
             this._suggestedFeeClampWarned = true
             logger.warn(`Suggested fee rate ${Math.round(feePerBytes * SATOSHI_UNIT)} per vByte exceeds the ` +
-                `test-chain ceiling; using ${Math.round(resolved.cap * SATOSHI_UNIT)} per vByte. ` +
+                `suggested-fee ceiling; using ${Math.round(resolved.cap * SATOSHI_UNIT)} per vByte. ` +
                 `Set SUGGESTED_FEE_MAX_PER_VBYTE to change or 0 to disable.`)
         }
     }
     // Never price a build under the node's own relay floor. An estimate can sit
     // under relayfee (a stale or custom estimator, a misconfigured ceiling), and a
     // caller who left the rate to the node has nothing to fix, so lift the rate here,
-    // before selection, rather than refuse the build afterwards.
-    feePerBytes = resolved.feePerBytes
+    // before selection, rather than refuse the build afterwards. Nor price it under the
+    // fast rate estimate_fee quotes, which a caller who names that rate would pay.
+    feePerBytes = unnamedFeePerBytes({ feePerBytes: resolved.feePerBytes, minFeePerKb: build.minFeePerKb })
     Object.assign(build, { feePerBytes, nodeFeePerBytes })
 }
 
@@ -139,15 +152,29 @@ function* anchorRelayFeeRate(build){
     Object.assign(build, { nodeFeePerBytes })
 }
 
+// Raise a named rate to the node's current minimum where it only prices money set aside
+// for a reveal: the reveal itself, and the legs of a commit that pays an explicit fee.
+// The reveal has no other use for that money and no other way to relay. A rate under the
+// relay minimum itself stays as named, for the relay check to refuse.
+function raiseSetAsideRate(build){
+    const { feePerBytes, relayFeePerKb, minFeePerKb, fee, p2shHash, options } = build
+    const spendsSetAside = !!p2shHash || !!(options && options.envelopeCommitHex) || (fee != null && fee !== false)
+    const ratePerKb = Math.round(feePerBytes * 1000 * SATOSHI_UNIT)
+    if (!spendsSetAside || ratePerKb < Math.round(relayFeePerKb * SATOSHI_UNIT)) return
+    if (feePerBytes < minFeePerKb / 1000) build.feePerBytes = minFeePerKb / 1000
+}
+
 function applyFeeCapAndDustFloor(build){
-    const { nodeFeePerBytes, dust } = build
+    raiseSetAsideRate(build)
+    const { dust, relayFeePerKb, minFeePerKb } = build
     let { feePerBytes } = build
     // Bound the rate that prices the fee AND sizes the P2SH/P2WSH legs, so a
     // hostile feePerKb cannot drain inputs to the miner. capFeePerBytes stays
     // the pure operator cap (null when both are off), so refuseExcessiveFee
     // keeps its wording even when the burn backstop is the limit that binds.
-    const capped = capCallerFeeRate({ feePerBytes, nodeFeePerBytes, relayFeePerKb: build.relayFeePerKb,
+    const capped = capCallerFeeRate({ feePerBytes, nodeFeePerBytes: build.nodeFeePerBytes, relayFeePerKb, minFeePerKb,
         maxFeePerBytes: this.maxFeePerBytes, maxFeeRateMultiplier: this.maxFeeRateMultiplier })
+    refuseCapUnderMinimum({ capped, wantedFeePerBytes: feePerBytes, relayFeePerKb, minFeePerKb })
     const capFeePerBytes = capped.capFeePerBytes
     if (capped.clamped) {
         const limit = clampLimitLabel(capped)
@@ -161,7 +188,10 @@ function applyFeeCapAndDustFloor(build){
     if (dust){
         finalDust = Math.max(Number(dust), this.outputFloor)
     }
-    Object.assign(build, { capFeePerBytes, feePerBytes, finalDust })
+    // From here relayFeePerKb is the least the node takes now, so every later check judges
+    // a fee by it, and the drain caps anchor to a rate that lets it through.
+    Object.assign(build, { capFeePerBytes, feePerBytes, finalDust, relayFeePerKb: minFeePerKb,
+        nodeFeePerBytes: capped.anchorFeePerBytes })
 }
 
 module.exports = { resolveFeeRates }

@@ -23,6 +23,7 @@ const { OperationalError, ParamRangeError } = require('../../build/errors')
 const { logger, SATOSHI_UNIT, RESERVATION_TTL_MS, BURN_BACKSTOP_MULTIPLIER } = require('../constants.js')
 const { jsonSafeSat } = require('../script_amount_helpers.js')
 const { maxCpfpUpliftSat, packageFeeUpliftSatoshis, backstopReferenceFeePerBytes, feeForVsize } = require('../fee_policy.js')
+const { minimumRelayFee, relayFeeFloor } = require('./relay_fee_floor.js')
 
 // The caller-fee ceilings: the rate cap, then the absolute burn backstop.
 function refuseExcessiveFee(build){
@@ -74,29 +75,25 @@ function refuseInsufficientRelayFee(build){
     // already carries it on top, so the size-based check reads the fee without it.
     const surcharge = build.softDustSurcharge || 0
 
-    const rateFee = hasExplicitFee
+    const suppliedFee = hasExplicitFee
         ? estimatedFee - surcharge
         : p2shHash
             ? feeForVsize(estimatedTxSize, feePerBytes, SATOSHI_UNIT)
             : estimatedFee - surcharge
-    // A caller's fee or rate is judged as supplied. The node path is judged on the fee
-    // it will charge, which floorEstimatedFee never lets fall under the dust threshold.
     const isNodePath = !hasExplicitFee && !hasCallerRate
-    const suppliedFee = isNodePath ? Math.max(rateFee, this.dustAmount) : rateFee
-    const relayFeeBaseUnitsPerKb = Math.round(relayFeePerKb * SATOSHI_UNIT)
-    const minimumRelayFee = Math.ceil(estimatedTxSize * relayFeeBaseUnitsPerKb / 1000)
-    if (suppliedFee >= minimumRelayFee) return
+    const minimumFee = minimumRelayFee(estimatedTxSize, relayFeePerKb)
+    if (suppliedFee >= minimumFee) return
 
     // The node-estimate path: resolveFeeRates lifted the rate to the relay floor, so a
     // fee under it here is an estimator or operator-cap fault, not a caller error. A
     // plain Error (API -32603) refuses the unrelayable build without blaming the params.
     if (isNodePath){
-        throw new Error(`fee ${suppliedFee} from the node fee estimate is below the node relay minimum ${minimumRelayFee} base units for a ~${estimatedTxSize}-byte transaction`)
+        throw new Error(`fee ${suppliedFee} from the node fee estimate is below the node relay minimum ${minimumFee} base units for a ~${estimatedTxSize}-byte transaction`)
     }
     if (hasExplicitFee){
-        throw new ParamRangeError(`fee ${suppliedFee} is below the node relay minimum ${minimumRelayFee} base units for a ~${estimatedTxSize}-byte transaction`)
+        throw new ParamRangeError(`fee ${suppliedFee} is below the node relay minimum ${minimumFee} base units for a ~${estimatedTxSize}-byte transaction`)
     }
-    throw new ParamRangeError(`feePerKb ${feePerKb} base units/kB produces fee ${suppliedFee}, below the node relay minimum ${minimumRelayFee} base units for a ~${estimatedTxSize}-byte transaction`)
+    throw new ParamRangeError(`feePerKb ${feePerKb} base units/kB produces fee ${suppliedFee}, below the node relay minimum ${minimumFee} base units for a ~${estimatedTxSize}-byte transaction`)
 }
 
 function* upliftForAncestors(build){
@@ -210,21 +207,16 @@ if (allowed > 0){
     return estimatedFee
 }
 
+// Lifts a fee to what a node relays this transaction for. A caller's fee or rate was
+// already judged on size, so only the signature-operation count can still raise one.
 function floorEstimatedFee(build){
-    let { estimatedFee } = build
-    // The floor binds the base fee. The soft-dust relay surcharge rides on top of it
-    // (as on the P2SH reveal path), so compare against the floor plus the surcharge.
-    const floor = this.dustAmount + (build.softDustSurcharge || 0)
-    if (estimatedFee < floor){
-        // A reveal skips funding-input selection, so this local floor does not
-        // describe a fee raise in the returned reveal transaction. Report only
-        // a caller's explicit fee that this funding build actually raised.
-        if (build.requestedFee != null && !build.p2shHash){
-            build.dustFloorRaise = { from: estimatedFee, to: floor }
-        }
-        estimatedFee = floor
-    }
-    Object.assign(build, { estimatedFee })
+    // A reveal has no funding inputs to size here; sweepP2shReveal settles its fee.
+    if (build.p2shHash) return
+    const { estimatedFee, estimatedTxSize, requestedFee, feePerKb } = build
+    const floor = relayFeeFloor(build, estimatedTxSize)
+    if (estimatedFee >= floor) return
+    if (requestedFee != null || feePerKb) build.relayFloorRaise = { from: estimatedFee, to: floor }
+    build.estimatedFee = floor
 }
 
 function prefundRevealPackage(build){
